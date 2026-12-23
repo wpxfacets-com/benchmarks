@@ -36,12 +36,17 @@ def summarize_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
     latencies = [s["elapsed_ms"] for s in samples if s["status_code"] == 200]
     errors = sum(1 for s in samples if s["status_code"] != 200)
     fallbacks = sum(1 for s in samples if s["fallback_reason"] not in ("", "none"))
+    status_counts: dict[str, int] = {}
+    for s in samples:
+        code = str(s["status_code"])
+        status_counts[code] = status_counts.get(code, 0) + 1
     avg_bytes = round(statistics.mean([s["response_bytes"] for s in samples]), 1) if samples else 0.0
     return {
         "samples": len(samples),
         "ok_samples": len(latencies),
         "error_count": errors,
         "error_rate": round(errors / len(samples), 4) if samples else 0.0,
+        "status_counts": status_counts,
         "fallback_count": fallbacks,
         "fallback_rate": round(fallbacks / len(samples), 4) if samples else 0.0,
         "min_ms": round(min(latencies), 2) if latencies else 0.0,
@@ -140,7 +145,12 @@ def main() -> None:
         print(
             f"  [WARM {sc['id']}] p50={stats['p50_ms']}ms p95={stats['p95_ms']}ms "
             f"p99={stats['p99_ms']}ms err={stats['error_count']} fb={stats['fallback_count']}"
+            + (f" statuses={stats['status_counts']}" if stats["error_count"] > 0 else "")
         )
+        # Allow a tripped 5s circuit-breaker cooldown to expire so a slow scenario never bleeds into the next one.
+        if stats["error_count"] > 0:
+            print("  [COOLDOWN] Sleeping 6s after non-200 responses so circuit-breaker state does not bleed into the next scenario...")
+            time.sleep(6.0)
 
     # Also measure SSR full-page render for S1 and S3 (apples-to-apples HTML document comparison).
     ssr_summary: dict[str, Any] = {}

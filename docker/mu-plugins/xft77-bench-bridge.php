@@ -66,14 +66,16 @@ add_action(
 add_filter( 'loop_shop_per_page', static fn() => 12, 99 );
 add_filter( 'storefront_products_per_page', static fn() => 12, 99 );
 
-// Disclosed benchmark-harness adjustment: disable single-IP per-minute rate limit during load runs,
-// and raise slow-query circuit-breaker threshold so slow local SQL runs at 10k/50k are measured
-// rather than short-circuited to 503 during warmup.
+// Disclosed benchmark-harness adjustment within XFacets_REST_Traffic_Guard's documented clamps:
+// - Rate limit clamp: max 600 requests / min 10s window (= 60 RPS single-IP budget for load runs).
+// - Circuit breaker clamp: max 10 failures, min 5s cooldown, max 10.0s slow_seconds threshold so
+//   slow local SQL runs at 10k/50k do not prematurely poison subsequent scenarios during warmup.
 add_filter(
 	'xfacets_search_products_rate_limit',
 	static function ( $cfg ) {
 		if ( is_array( $cfg ) ) {
-			$cfg['limit'] = 100000;
+			$cfg['limit']  = 600;
+			$cfg['window'] = 10;
 		}
 		return $cfg;
 	},
@@ -84,7 +86,9 @@ add_filter(
 	'xfacets_search_products_circuit_breaker',
 	static function ( $cfg ) {
 		if ( is_array( $cfg ) ) {
-			$cfg['slow_seconds'] = 60.0;
+			$cfg['failures']     = 10;
+			$cfg['cooldown']     = 5;
+			$cfg['slow_seconds'] = 10.0;
 		}
 		return $cfg;
 	},

@@ -31,6 +31,7 @@ $report = array(
 	'configured_at_utc'       => gmdate( 'c' ),
 	'full_index_seconds'      => 0.0,
 	'incremental_100_seconds' => 0.0,
+	'cli_batch_size'          => 0,
 	'indexed_documents'       => 0,
 	'products_per_minute'     => 0.0,
 	'mysql_index_bytes'       => 0,
@@ -38,10 +39,25 @@ $report = array(
 	'notes'                   => array(),
 );
 
-/** Helper: query Elasticsearch store stats directly (read-only measurement). */
+/** Helper: refresh and query Elasticsearch store stats directly (read-only measurement). */
 $measure_es_stats = static function ( string $pattern = '*' ): array {
 	$pass = (string) getenv( 'BENCH_ES_PASSWORD' );
-	$url  = 'http://elasticsearch:9200/' . rawurlencode( $pattern ) . '/_stats/store,docs';
+
+	// Force segment refresh first so freshly bulk-indexed docs are immediately reflected in _stats.
+	$refresh_ch = curl_init( 'http://elasticsearch:9200/' . rawurlencode( $pattern ) . '/_refresh' );
+	curl_setopt_array(
+		$refresh_ch,
+		array(
+			CURLOPT_POST           => true,
+			CURLOPT_RETURNTRANSFER => true,
+			CURLOPT_USERPWD        => 'elastic:' . $pass,
+			CURLOPT_TIMEOUT        => 30,
+		)
+	);
+	curl_exec( $refresh_ch );
+	curl_close( $refresh_ch );
+
+	$url = 'http://elasticsearch:9200/' . rawurlencode( $pattern ) . '/_stats/store,docs';
 	$ch   = curl_init( $url );
 	curl_setopt_array(
 		$ch,
@@ -198,15 +214,18 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 		// Prime subscription quota cache from cp-stub.
 		XFacets_Control_Plane_Client::get_subscription_data( true );
 
-		// Measure full index rebuild via native WP-CLI command (exact production path).
+		// Measure full index rebuild via native WP-CLI command using XFacets' default 300-product CLI batch size
+		// (XFacets_Product_Transport_Selector still chunks gateway writes to GATEWAY_BATCH_SIZE = 50 per HTTP POST).
+		$report['cli_batch_size'] = 300;
 		$t0 = microtime( true );
-		WP_CLI::runcommand( 'xfacets index rebuild --batch-size=50 --yes', array( 'exit_error' => true ) );
+		WP_CLI::runcommand( 'xfacets index rebuild --batch-size=300 --yes', array( 'exit_error' => true ) );
 		$t1 = microtime( true );
 
 		$report['full_index_seconds']  = round( $t1 - $t0, 3 );
 		$report['products_per_minute'] = $report['full_index_seconds'] > 0
 			? round( ( $total_parents / $report['full_index_seconds'] ) * 60.0, 1 )
 			: 0.0;
+		$report['notes'][] = 'CLI batch size 300 (native XFacets_Indexer_Controller::DEFAULT_BATCH_SIZE); gateway transport chunks writes at 50 products/request and indexes nested product variations.';
 
 		// Measure incremental update of 100 products (ERP import simulation).
 		$ti0     = microtime( true );
@@ -272,6 +291,8 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 	$report['incremental_100_seconds'] = round( $ti1 - $ti0, 3 );
 
 	$fwp_table = $wpdb->prefix . 'facetwp_index';
+	// Refresh InnoDB table statistics so information_schema.TABLES reflects actual post-index disk usage.
+	$wpdb->query( "ANALYZE TABLE {$fwp_table}" );
 	$row_cnt   = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$fwp_table}" );
 	$tbl_bytes = (int) $wpdb->get_var(
 		$wpdb->prepare(
@@ -311,19 +332,21 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 	$sidebars['sidebar-1'] = array( 'ep-facet-2', 'ep-facet-3', 'ep-facet-4', 'ep-facet-5' );
 	update_option( 'sidebars_widgets', $sidebars );
 
+	$report['cli_batch_size'] = 300;
 	$t0 = microtime( true );
-	WP_CLI::runcommand( 'elasticpress index --setup --yes --per-page=200', array( 'exit_error' => true ) );
+	WP_CLI::runcommand( 'elasticpress sync --setup --yes --per-page=300', array( 'exit_error' => true ) );
 	$t1 = microtime( true );
 
 	$report['full_index_seconds']  = round( $t1 - $t0, 3 );
 	$report['products_per_minute'] = $report['full_index_seconds'] > 0
 		? round( ( $total_parents / $report['full_index_seconds'] ) * 60.0, 1 )
 		: 0.0;
+	$report['notes'][] = 'CLI per-page aligned to 300 (native ElasticPress default is 350); indexes parent posts only (no WooCommerce variation documents).';
 
 	// Incremental update of 100 products.
 	$ti0 = microtime( true );
 	$ids_csv = implode( ',', $sample_100_ids );
-	WP_CLI::runcommand( "elasticpress index --include={$ids_csv} --yes", array( 'exit_error' => true ) );
+	WP_CLI::runcommand( "elasticpress sync --include={$ids_csv} --yes", array( 'exit_error' => true ) );
 	$ti1 = microtime( true );
 	$report['incremental_100_seconds'] = round( $ti1 - $ti0, 3 );
 

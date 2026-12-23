@@ -34,6 +34,32 @@ def format_bytes(b: int) -> str:
     return f"{b:.1f} GiB"
 
 
+def format_error_label(st: dict[str, Any]) -> str:
+    """Render an explicit error label when a scenario returned non-200 responses."""
+    counts = st.get("status_counts") or {}
+    err_codes = sorted(code for code, cnt in counts.items() if str(code) != "200" and int(cnt) > 0)
+    err_pct = round(float(st.get("error_rate") or 0.0) * 100.0)
+    if err_codes:
+        codes_str = "/".join(err_codes)
+        return f"HTTP {codes_str} ({err_pct}% err)"
+    return f"ERR ({err_pct}% err)"
+
+
+def format_latency_cell(st: dict[str, Any] | None) -> str:
+    if not st:
+        return "-"
+    samples = int(st.get("samples") or 0)
+    ok_samples = int(st.get("ok_samples") or 0)
+    error_count = int(st.get("error_count") or 0)
+    if samples > 0 and ok_samples == 0:
+        return format_error_label(st)
+    base = f"{st['p50_ms']} / {st['p95_ms']} ms"
+    if error_count > 0:
+        err_pct = round(float(st.get("error_rate") or 0.0) * 100.0)
+        return f"{base} ({err_pct}% err)"
+    return base
+
+
 def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[str, Any]]) -> str:
     """Flat-edge standalone HTML figure suitable for 2x lossless WebP export (editorial §9.1)."""
     scenarios = [
@@ -54,7 +80,10 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
     max_val = 1.0
     for sid, _ in scenarios:
         for m in modes:
-            val = float(((mode_data[m].get("http") or {}).get("warm_interactive") or {}).get(sid, {}).get("p95_ms") or 0.0)
+            st = ((mode_data[m].get("http") or {}).get("warm_interactive") or {}).get(sid, {})
+            if int(st.get("ok_samples") or 0) == 0:
+                continue
+            val = float(st.get("p95_ms") or 0.0)
             if val > max_val:
                 max_val = val
 
@@ -63,15 +92,30 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
         bars = []
         for m in modes:
             st = ((mode_data[m].get("http") or {}).get("warm_interactive") or {}).get(sid, {})
-            val = float(st.get("p95_ms") or 0.0)
-            pct = max(2.0, (val / max_val) * 100.0)
-            bars.append(
-                f'<div class="bar-row">'
-                f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
-                f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%;background:{colors.get(m, "#334155")}"></div></div>'
-                f'<span class="bar-val">{val:.1f} ms</span>'
-                f'</div>'
-            )
+            samples = int(st.get("samples") or 0)
+            ok_samples = int(st.get("ok_samples") or 0)
+            if samples > 0 and ok_samples == 0:
+                err_txt = format_error_label(st)
+                bars.append(
+                    f'<div class="bar-row">'
+                    f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
+                    f'<div class="bar-track"><div class="bar-fill bar-err" style="width:100%"></div></div>'
+                    f'<span class="bar-val bar-val-err">{html.escape(err_txt)}</span>'
+                    f'</div>'
+                )
+            else:
+                val = float(st.get("p95_ms") or 0.0)
+                pct = max(2.0, (val / max_val) * 100.0)
+                err_suffix = ""
+                if int(st.get("error_count") or 0) > 0:
+                    err_suffix = f" ({round(float(st.get('error_rate') or 0.0) * 100.0)}% err)"
+                bars.append(
+                    f'<div class="bar-row">'
+                    f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
+                    f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%;background:{colors.get(m, "#334155")}"></div></div>'
+                    f'<span class="bar-val">{val:.1f} ms{html.escape(err_suffix)}</span>'
+                    f'</div>'
+                )
         rows_html.append(f'<div class="scenario"><h3>{html.escape(label)}</h3>{"".join(bars)}</div>')
 
     legend = "".join(
@@ -92,11 +136,13 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
   .scenario {{ margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid #e2e8f0; }}
   .scenario:last-child {{ border-bottom: none; margin-bottom: 0; padding-bottom: 0; }}
   h3 {{ margin: 0 0 8px 0; font-size: 14px; font-weight: 600; color: #0f172a; }}
-  .bar-row {{ display: grid; grid-template-columns: 270px 1fr 90px; align-items: center; gap: 12px; margin: 5px 0; font-size: 13px; }}
+  .bar-row {{ display: grid; grid-template-columns: 270px 1fr 145px; align-items: center; gap: 12px; margin: 5px 0; font-size: 13px; }}
   .bar-mode {{ color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .bar-track {{ height: 16px; background: #f1f5f9; border-radius: 3px; overflow: hidden; }}
   .bar-fill {{ height: 100%; border-radius: 3px; }}
+  .bar-err {{ background: repeating-linear-gradient(45deg, #fecaca, #fecaca 6px, #fee2e2 6px, #fee2e2 12px); }}
   .bar-val {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #0f172a; }}
+  .bar-val-err {{ color: #b91c1c; }}
   .meta {{ margin-top: 16px; font-size: 11.5px; color: #64748b; }}
 </style>
 </head>
@@ -189,10 +235,7 @@ def main() -> None:
             cells = []
             for mode, d in mode_data.items():
                 st = ((d.get("http") or {}).get("warm_interactive") or {}).get(sid)
-                if st:
-                    cells.append(f"{st['p50_ms']} / {st['p95_ms']} ms")
-                else:
-                    cells.append("-")
+                cells.append(format_latency_cell(st))
             lines.append(f"| `{sid}` | " + " | ".join(cells) + " |")
         lines.append("")
 
@@ -206,7 +249,15 @@ def main() -> None:
             br = (d.get("browser") or {}).get("summary") or {}
             def c_fmt(key: str) -> str:
                 s = conc.get(key)
-                return f"{s['p95_ms']}ms ({s['throughput_rps']})" if s else "-"
+                if not s:
+                    return "-"
+                if int(s.get("samples") or 0) > 0 and int(s.get("ok_samples") or 0) == 0:
+                    return format_error_label(s)
+                base = f"{s['p95_ms']}ms ({s['throughput_rps']})"
+                if int(s.get("error_count") or 0) > 0:
+                    err_pct = round(float(s.get("error_rate") or 0.0) * 100.0)
+                    return f"{base} [{err_pct}% err]"
+                return base
             br_load = f"{br.get('initial_load_p50_ms', '-')}ms" if br else "-"
             br_clk = f"{br.get('interaction_p50_ms', '-')} / {br.get('interaction_p95_ms', '-')}ms" if br else "-"
             lines.append(f"| **{MODE_LABELS.get(mode, mode)}** | {c_fmt('c1')} | {c_fmt('c5')} | {c_fmt('c10')} | {br_load} | {br_clk} |")

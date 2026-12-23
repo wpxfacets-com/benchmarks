@@ -1,0 +1,100 @@
+{
+  "schema_version": 1,
+  "warmup_requests": 5,
+  "default_samples": 50,
+  "local_validation_samples": 15,
+  "concurrency_levels": [1, 5, 10],
+  "concurrency_requests_per_level": 40,
+  "scenarios": [
+    {
+      "id": "S1_shop_initial",
+      "name": "Initial shop page (0 active filters, full facet counts)",
+      "filters": {},
+      "search": "",
+      "orderby": "date",
+      "page": 1
+    },
+    {
+      "id": "S2_single_facet",
+      "name": "Single taxonomy facet (Category)",
+      "filters": {
+        "product_cat": ["footwear"]
+      },
+      "search": "",
+      "orderby": "date",
+      "page": 1
+    },
+    {
+      "id": "S3_multi_facet_disjunctive",
+      "name": "Three simultaneous facets (Category + Brand + Price range)",
+      "filters": {
+        "product_cat": ["footwear"],
+        "product_brand": ["alpine-pro", "nordic-peak", "bergwerk"],
+        "price": [60, 450]
+      },
+      "search": "",
+      "orderby": "date",
+      "page": 1
+    },
+    {
+      "id": "S4_search_plus_facets",
+      "name": "Full-text search + two structured facets",
+      "filters": {
+        "product_cat": ["footwear"],
+        "price": [50, 500]
+      },
+      "search": "Wanderschuhe",
+      "orderby": "relevance",
+      "page": 1
+    },
+    {
+      "id": "S5_variation_stock",
+      "name": "Variation attributes (Size + Color) + In stock",
+      "filters": {
+        "size": ["m"],
+        "color": ["black"],
+        "stock": ["instock"]
+      },
+      "search": "",
+      "orderby": "date",
+      "page": 1
+    },
+    {
+      "id": "S6_sort_paginate",
+      "name": "Single facet + price ascending sort + page 5",
+      "filters": {
+        "product_cat": ["outerwear"]
+      },
+      "search": "",
+      "orderby": "price",
+      "page": 5
+    }
+  ],
+  "correctness_checks": [
+    {
+      "id": "C1_total_and_ids_single_facet",
+      "scenario_id": "S2_single_facet",
+      "assert": "exact_total_and_page1_parent_ids"
+    },
+    {
+      "id": "C2_disjunctive_counts_multi_facet",
+      "scenario_id": "S3_multi_facet_disjunctive",
+      "assert": "exact_total_and_disjunctive_brand_counts"
+    },
+    {
+      "id": "C3_variation_stock_correctness",
+      "scenario_id": "S5_variation_stock",
+      "assert": "exclude_parent_when_matching_variation_out_of_stock"
+    },
+    {
+      "id": "C4_search_plus_facets_combined",
+      "scenario_id": "S4_search_plus_facets",
+      "assert": "non_empty_valid_intersection_and_consistent_counts"
+    },
+    {
+      "id": "C5_es_outage_fallback",
+      "scenario_id": "S2_single_facet",
+      "assert": "observe_behavior_when_elasticsearch_unavailable"
+    }
+  ]
+}

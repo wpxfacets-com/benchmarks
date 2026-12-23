@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "run_id": "",
+  "environment_class": "local-validation-only",
+  "recorded_at_utc": "",
+  "catalog_profile": "",
+  "generator_sha256": "",
+  "mode": "",
+  "hardware": {
+    "hostname": "",
+    "cpu_model": "",
+    "cpu_cores": 0,
+    "ram_total_mib": 0,
+    "disk_type": "",
+    "es_heap_opts": "-Xms1g -Xmx1g",
+    "mariadb_buffer_pool": "512M",
+    "wp_fpm_max_children": 16,
+    "gateway_fpm_max_children": 8
+  },
+  "versions": {
+    "wordpress": "",
+    "woocommerce": "",
+    "theme": "",
+    "php": "",
+    "mariadb": "",
+    "elasticsearch": "",
+    "es_gateway": "",
+    "xfacets": "",
+    "facetwp": "",
+    "elasticpress": ""
+  },
+  "dataset_counts": {
+    "parent_products": 0,
+    "simple_products": 0,
+    "variable_products": 0,
+    "variations": 0,
+    "categories": 0,
+    "brands": 0,
+    "colors": 0,
+    "sizes": 0
+  }
+}

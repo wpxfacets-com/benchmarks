@@ -1,0 +1,25 @@
+# Scratch, runtime state, and local environment
+.tmp/
+.env
+.env.local
+
+# WordPress core and local database snapshots
+wordpress/
+*.sql
+*.sql.gz
+*.sqlite
+*.sqlite3
+
+# Commercial / third-party plugins MUST NEVER be committed
+plugins/
+wp-content/
+
+# Local non-official benchmark runs (only official VPS runs go into results/)
+results/local-*
+
+# Tool caches
+node_modules/
+__pycache__/
+*.pyc
+.pytest_cache/
+.DS_Store

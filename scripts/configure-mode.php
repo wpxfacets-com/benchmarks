@@ -184,10 +184,9 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 
 	$settings = XFacets_Admin_Settings::get_settings();
 	$settings['general']['product'] = array(
-		'is_enabled'        => true,
-		'filter_mode'       => ( 'xfacets-managed' === $mode ) ? 'elastic-search' : 'wp-query',
-		'index_variations'  => true,
-		'hide_out_of_stock' => false,
+		'is_enabled'       => true,
+		'filter_mode'      => ( 'xfacets-managed' === $mode ) ? 'elastic-search' : 'wp-query',
+		'match_variations' => true,
 	);
 
 	if ( 'xfacets-managed' === $mode ) {

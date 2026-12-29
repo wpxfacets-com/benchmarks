@@ -1,0 +1,364 @@
+{
+  "mode": "facetwp",
+  "profile": "50k",
+  "checked_at_utc": "2026-12-29T11:46:40.326983+00:00",
+  "all_http_200": true,
+  "variation_stock_strict_pass": true,
+  "variation_stock_parent_only_match": false,
+  "checks": [
+    {
+      "scenario_id": "S1_shop_initial",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 50000,
+      "expected_total_parent_level": 50000,
+      "observed_total": 50000,
+      "total_matches_strict_variation": true,
+      "total_matches_parent_level": true,
+      "observed_page_ids": [
+        131956,
+        92205,
+        131083,
+        144728,
+        165336,
+        48993,
+        59243,
+        104479,
+        107887,
+        96389,
+        133906,
+        167925
+      ],
+      "expected_page_ids_strict": [
+        174771,
+        174770,
+        174764,
+        174763,
+        174762,
+        174755,
+        174754,
+        174749,
+        174748,
+        174742,
+        174741,
+        174740
+      ],
+      "page1_id_overlap_count": 0,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 1996,
+          "observed": 1895,
+          "exact_match": false
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 2031,
+          "observed": 1935,
+          "exact_match": false
+        },
+        "bergwerk": {
+          "expected_disjunctive": 1880,
+          "observed": 1775,
+          "exact_match": false
+        }
+      },
+      "error": ""
+    },
+    {
+      "scenario_id": "S2_single_facet",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 9961,
+      "expected_total_parent_level": 9961,
+      "observed_total": 9439,
+      "total_matches_strict_variation": false,
+      "total_matches_parent_level": false,
+      "observed_page_ids": [
+        73461,
+        86820,
+        103211,
+        111672,
+        123790,
+        147927,
+        165280,
+        38301,
+        58342,
+        64117,
+        69241,
+        103490
+      ],
+      "expected_page_ids_strict": [
+        174763,
+        174732,
+        174699,
+        174688,
+        174674,
+        174673,
+        174671,
+        174669,
+        174661,
+        174655,
+        174650,
+        174631
+      ],
+      "page1_id_overlap_count": 0,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 371,
+          "observed": 359,
+          "exact_match": false
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 422,
+          "observed": 400,
+          "exact_match": false
+        },
+        "bergwerk": {
+          "expected_disjunctive": 371,
+          "observed": 349,
+          "exact_match": false
+        }
+      },
+      "error": ""
+    },
+    {
+      "scenario_id": "S3_multi_facet_disjunctive",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 839,
+      "expected_total_parent_level": 839,
+      "observed_total": 771,
+      "total_matches_strict_variation": false,
+      "total_matches_parent_level": false,
+      "observed_page_ids": [
+        86820,
+        103211,
+        111672,
+        123790,
+        165280,
+        58342,
+        64117,
+        69241,
+        103490,
+        169401,
+        65052,
+        66540
+      ],
+      "expected_page_ids_strict": [
+        174674,
+        174671,
+        174669,
+        174655,
+        174631,
+        174209,
+        174173,
+        174111,
+        174072,
+        174011,
+        173828,
+        173814
+      ],
+      "page1_id_overlap_count": 0,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 268,
+          "observed": 248,
+          "exact_match": false
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 324,
+          "observed": 300,
+          "exact_match": false
+        },
+        "bergwerk": {
+          "expected_disjunctive": 247,
+          "observed": 223,
+          "exact_match": false
+        }
+      },
+      "error": ""
+    },
+    {
+      "scenario_id": "S4_search_plus_facets",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 635,
+      "expected_total_parent_level": 635,
+      "observed_total": 136,
+      "total_matches_strict_variation": false,
+      "total_matches_parent_level": false,
+      "observed_page_ids": [
+        174661,
+        174497,
+        174361,
+        174111,
+        173605,
+        173535,
+        173388,
+        173149,
+        172519,
+        172219,
+        171792,
+        171698
+      ],
+      "expected_page_ids_strict": [
+        174661,
+        174497,
+        174361,
+        174111,
+        173605,
+        173535,
+        173388,
+        173149,
+        172663,
+        172519,
+        172219,
+        171792
+      ],
+      "page1_id_overlap_count": 11,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 23,
+          "observed": 4,
+          "exact_match": false
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 22,
+          "observed": 4,
+          "exact_match": false
+        },
+        "bergwerk": {
+          "expected_disjunctive": 18,
+          "observed": 4,
+          "exact_match": false
+        }
+      },
+      "error": ""
+    },
+    {
+      "scenario_id": "S5_variation_stock",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 378,
+      "expected_total_parent_level": 1259,
+      "observed_total": 378,
+      "total_matches_strict_variation": true,
+      "total_matches_parent_level": false,
+      "observed_page_ids": [
+        131956,
+        101081,
+        76552,
+        127482,
+        89186,
+        144178,
+        144040,
+        141591,
+        143789,
+        97128,
+        95079,
+        84535
+      ],
+      "expected_page_ids_strict": [
+        174699,
+        174423,
+        173874,
+        173840,
+        173701,
+        173635,
+        173569,
+        173553,
+        173115,
+        172331,
+        172315,
+        172094
+      ],
+      "page1_id_overlap_count": 0,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 11,
+          "observed": 11,
+          "exact_match": true
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 20,
+          "observed": 20,
+          "exact_match": true
+        },
+        "bergwerk": {
+          "expected_disjunctive": 13,
+          "observed": 13,
+          "exact_match": true
+        }
+      },
+      "error": ""
+    },
+    {
+      "scenario_id": "S6_sort_paginate",
+      "status_code": 200,
+      "transport_kind": "ajax_json",
+      "engine": "facetwp_mysql",
+      "fallback_reason": "none",
+      "expected_total_strict_variation": 10023,
+      "expected_total_parent_level": 10023,
+      "observed_total": 9487,
+      "total_matches_strict_variation": false,
+      "total_matches_parent_level": false,
+      "observed_page_ids": [
+        105615,
+        106576,
+        125546,
+        151242,
+        47660,
+        61602,
+        168916,
+        59644,
+        70070,
+        67105,
+        102930,
+        128299
+      ],
+      "expected_page_ids_strict": [
+        147784,
+        44902,
+        82507,
+        92396,
+        105615,
+        106576,
+        125546,
+        151242,
+        47660,
+        61602,
+        168916,
+        59644
+      ],
+      "page1_id_overlap_count": 8,
+      "disjunctive_anchor_brands": {
+        "alpine-pro": {
+          "expected_disjunctive": 416,
+          "observed": 395,
+          "exact_match": false
+        },
+        "nordic-peak": {
+          "expected_disjunctive": 401,
+          "observed": 381,
+          "exact_match": false
+        },
+        "bergwerk": {
+          "expected_disjunctive": 371,
+          "observed": 353,
+          "exact_match": false
+        }
+      },
+      "error": ""
+    }
+  ]
+}

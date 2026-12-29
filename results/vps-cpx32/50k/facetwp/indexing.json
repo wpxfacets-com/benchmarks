@@ -1,0 +1,14 @@
+{
+    "mode": "facetwp",
+    "configured_at_utc": "2026-12-29T11:29:27+00:00",
+    "full_index_seconds": 1003.446,
+    "incremental_100_seconds": 3.3,
+    "cli_batch_size": 0,
+    "indexed_documents": 433534,
+    "products_per_minute": 2989.7,
+    "mysql_index_bytes": 75694080,
+    "es_index_bytes": 0,
+    "notes": [
+        "facetwp_index contains 433534 index rows across 50000 parent products (wc_enable_variations=yes)."
+    ]
+}

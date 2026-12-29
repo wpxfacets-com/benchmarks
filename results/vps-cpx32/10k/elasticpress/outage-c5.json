@@ -1,0 +1,13 @@
+{
+  "check_id": "C5_es_outage_fallback",
+  "mode": "elasticpress",
+  "checked_at_utc": "2026-12-29T10:43:24.078661+00:00",
+  "status_code": 200,
+  "elapsed_ms": 5092.21,
+  "total_count": 10000,
+  "returned_products": 12,
+  "engine": "wordpress",
+  "fallback_reason": "ep_es_unavailable",
+  "fallback_served_products": true,
+  "error": ""
+}

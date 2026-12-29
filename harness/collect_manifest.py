@@ -68,6 +68,19 @@ def main() -> None:
         'curl -fsS -u "elastic:${ELASTIC_PASSWORD}" http://127.0.0.1:9200 | grep -oE \'"number" : "[^"]+"\' | head -n1 | cut -d\'"\' -f4',
     ])
 
+    es_heap_opts = run_cmd([
+        "docker", "exec", "xft77-bench-es", "sh", "-c",
+        'printf "%s" "${ES_JAVA_OPTS:-}"',
+    ]) or "-Xms1g -Xmx1g"
+    mariadb_bp_bytes = run_cmd([
+        "docker", "exec", "xft77-bench-mariadb", "sh", "-c",
+        'mariadb -N -s -uroot -p"${MARIADB_ROOT_PASSWORD}" -e "SELECT @@innodb_buffer_pool_size;"',
+    ])
+    if mariadb_bp_bytes.isdigit():
+        mariadb_buffer_pool = f"{int(mariadb_bp_bytes) // (1024 * 1024)}M"
+    else:
+        mariadb_buffer_pool = "512M"
+
     env_class = "local-validation-only" if args.run_tag.startswith("local") else "dedicated-vps-official"
     manifest = {
         "schema_version": 1,
@@ -83,8 +96,8 @@ def main() -> None:
             "cpu_model": cpu_model(),
             "cpu_cores": os.cpu_count() or 0,
             "ram_total_mib": ram_mib(),
-            "es_heap_opts": "-Xms1g -Xmx1g",
-            "mariadb_buffer_pool": "512M",
+            "es_heap_opts": es_heap_opts,
+            "mariadb_buffer_pool": mariadb_buffer_pool,
             "wp_fpm_max_children": 16,
             "gateway_fpm_max_children": 8,
         },
@@ -102,8 +115,8 @@ def main() -> None:
         },
         "dataset_counts": gt.get("counts", {}),
         "harness_disclosures": [
-            "XFacets single-IP per-minute REST rate limiter raised to 100000 for single-client load generation.",
-            "XFacets REST slow-query circuit-breaker threshold raised to 60s so slow local SQL queries at 10k/50k are measured rather than short-circuited to 503 during warmup.",
+            "XFacets single-IP REST traffic guard raised via documented filters within plugin clamps (600 req / 10s, 10 failures / 10.0s slow-query threshold) for single-client load generation.",
+            "WooCommerce Coming Soon mode explicitly disabled (woocommerce_coming_soon=no, woocommerce_store_pages_only=no).",
             "Observational X-Bench-Engine and X-Bench-Fallback HTTP headers added without modifying query execution.",
             "Only the tested filtering plugin is active per run; database restored from identical clean SQL snapshot.",
         ],

@@ -25,6 +25,9 @@ if ( ! in_array( $mode, $valid_modes, true ) ) {
 }
 
 update_option( 'xft77_bench_active_mode', $mode, true );
+// Ensure WooCommerce's "Coming Soon" storefront gate is disabled on every restored snapshot.
+update_option( 'woocommerce_coming_soon', 'no', true );
+update_option( 'woocommerce_store_pages_only', 'no', true );
 
 $report = array(
 	'mode'                    => $mode,
@@ -270,9 +273,36 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 
 	// Launch indexing in a fresh WP-CLI subprocess so FacetWP_Integration_WooCommerce boots
 	// with wc_enable_variations = 'yes' and registers all variation indexing hooks natively.
+	// Flush WP's in-memory object cache every 1,000 posts so 50k catalogs do not exhaust PHP
+	// memory (native `wp facetwp index` / `FWP()->indexer->index()` has no periodic cache flush).
+	$fwp_index_code = <<<'PHP'
+ini_set('memory_limit', '2048M');
+$indexer  = FWP()->indexer;
+$facets   = FWP()->helper->get_facets();
+$post_ids = $indexer->get_post_ids_to_index();
+$indexer->manage_temp_table('create');
+$indexer->load_value_modifiers($facets);
+foreach ($post_ids as $i => $pid) {
+    $indexer->index_post($pid, $facets);
+    if (0 === (($i + 1) % 1000)) {
+        if (function_exists('wp_cache_flush')) {
+            wp_cache_flush();
+        }
+        if (function_exists('gc_collect_cycles')) {
+            gc_collect_cycles();
+        }
+    }
+}
+update_option('facetwp_last_indexed', time(), 'no');
+$indexer->manage_temp_table('replace');
+$indexer->manage_temp_table('delete');
+PHP;
+	$fwp_script = '/tmp/xft77-fwp-index.php';
+	file_put_contents( $fwp_script, "<?php\n" . $fwp_index_code . "\n" );
 	$t0 = microtime( true );
-	WP_CLI::runcommand( 'eval "ini_set(\'memory_limit\', \'1024M\'); FWP()->indexer->index();"', array( 'launch' => true, 'exit_error' => true ) );
+	WP_CLI::runcommand( "eval-file {$fwp_script}", array( 'launch' => true, 'exit_error' => true ) );
 	$t1 = microtime( true );
+	@unlink( $fwp_script );
 
 	$report['full_index_seconds']  = round( $t1 - $t0, 3 );
 	$report['products_per_minute'] = $report['full_index_seconds'] > 0

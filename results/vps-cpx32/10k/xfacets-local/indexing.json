@@ -1,0 +1,14 @@
+{
+    "mode": "xfacets-local",
+    "configured_at_utc": "2026-12-29T10:52:26+00:00",
+    "full_index_seconds": 0,
+    "incremental_100_seconds": 0,
+    "cli_batch_size": 0,
+    "indexed_documents": 10000,
+    "products_per_minute": 0,
+    "mysql_index_bytes": 0,
+    "es_index_bytes": 0,
+    "notes": [
+        "Local WP Query mode requires no separate search or facet index table."
+    ]
+}

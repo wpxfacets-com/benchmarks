@@ -93,6 +93,8 @@ wp_exec rewrite structure '/%postname%/' --hard
 wp_exec option update woocommerce_currency EUR
 wp_exec option update woocommerce_calc_taxes no
 wp_exec option update woocommerce_hide_out_of_stock_items no
+wp_exec option update woocommerce_coming_soon no
+wp_exec option update woocommerce_store_pages_only no
 wp_exec option update posts_per_page 12
 
 # Ensure WooCommerce core pages exist (Shop page)

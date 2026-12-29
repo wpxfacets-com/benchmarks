@@ -1,0 +1,34 @@
+{
+  "mode": "facetwp",
+  "recorded_at_utc": "2026-12-29T11:59:35.241Z",
+  "chrome_binary": "/usr/bin/google-chrome",
+  "viewport": "1440x900",
+  "initial_load_ms": [
+    2015.16,
+    1899.82,
+    1908.03,
+    1760.95,
+    1897.99
+  ],
+  "interaction_ms": [
+    3174.5,
+    2993.9,
+    3183.2,
+    2977,
+    3663.8,
+    2946.8,
+    3017.7,
+    2843.3,
+    3081.1,
+    2847.6
+  ],
+  "interaction_method": "ajax_dom_mutation",
+  "notes": [],
+  "summary": {
+    "initial_load_p50_ms": 1899.82,
+    "initial_load_p95_ms": 1993.73,
+    "interaction_samples": 10,
+    "interaction_p50_ms": 3005.8,
+    "interaction_p95_ms": 3447.53
+  }
+}

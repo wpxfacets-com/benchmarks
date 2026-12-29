@@ -1,0 +1,13 @@
+{
+  "check_id": "C5_es_outage_fallback",
+  "mode": "xfacets-managed",
+  "checked_at_utc": "2026-12-29T11:09:31.735533+00:00",
+  "status_code": 200,
+  "elapsed_ms": 2179.97,
+  "total_count": 9961,
+  "returned_products": 12,
+  "engine": "wordpress",
+  "fallback_reason": "http_error",
+  "fallback_served_products": true,
+  "error": ""
+}

@@ -1,0 +1,34 @@
+{
+  "mode": "elasticpress",
+  "recorded_at_utc": "2026-12-29T11:15:39.072Z",
+  "chrome_binary": "/usr/bin/google-chrome",
+  "viewport": "1440x900",
+  "initial_load_ms": [
+    343.37,
+    300.83,
+    324.54,
+    349.13,
+    329.8
+  ],
+  "interaction_ms": [
+    315.16,
+    294.45,
+    296.52,
+    272.47,
+    288.05,
+    287.48,
+    304.39,
+    315.73,
+    356.74,
+    280.18
+  ],
+  "interaction_method": "full_page_navigation",
+  "notes": [],
+  "summary": {
+    "initial_load_p50_ms": 329.8,
+    "initial_load_p95_ms": 347.98,
+    "interaction_samples": 10,
+    "interaction_p50_ms": 295.49,
+    "interaction_p95_ms": 338.29
+  }
+}

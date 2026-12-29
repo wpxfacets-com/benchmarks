@@ -1,0 +1,14 @@
+{
+    "mode": "xfacets-managed",
+    "configured_at_utc": "2026-12-29T11:01:00+00:00",
+    "full_index_seconds": 395.312,
+    "incremental_100_seconds": 1.671,
+    "cli_batch_size": 300,
+    "indexed_documents": 138701,
+    "products_per_minute": 7588.9,
+    "mysql_index_bytes": 0,
+    "es_index_bytes": 142191112,
+    "notes": [
+        "CLI batch size 300 (native XFacets_Indexer_Controller::DEFAULT_BATCH_SIZE); gateway transport chunks writes at 50 products/request and indexes nested product variations."
+    ]
+}

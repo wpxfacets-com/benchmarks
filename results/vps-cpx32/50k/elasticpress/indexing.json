@@ -1,0 +1,14 @@
+{
+    "mode": "elasticpress",
+    "configured_at_utc": "2026-12-29T11:09:56+00:00",
+    "full_index_seconds": 261.885,
+    "incremental_100_seconds": 1.638,
+    "cli_batch_size": 300,
+    "indexed_documents": 50006,
+    "products_per_minute": 11455.4,
+    "mysql_index_bytes": 0,
+    "es_index_bytes": 132083201,
+    "notes": [
+        "CLI per-page aligned to 300 (native ElasticPress default is 350); indexes parent posts only (no WooCommerce variation documents)."
+    ]
+}

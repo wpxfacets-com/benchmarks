@@ -1,34 +1,314 @@
 {
   "mode": "elasticpress",
-  "recorded_at_utc": "2026-12-29T11:15:39.072Z",
+  "recorded_at_utc": "2026-12-30T12:11:44.242Z",
   "chrome_binary": "/usr/bin/google-chrome",
   "viewport": "1440x900",
   "initial_load_ms": [
-    343.37,
-    300.83,
-    324.54,
-    349.13,
-    329.8
+    221.31,
+    223.25,
+    229.21,
+    284.96,
+    211.97
   ],
   "interaction_ms": [
-    315.16,
-    294.45,
-    296.52,
-    272.47,
-    288.05,
-    287.48,
-    304.39,
-    315.73,
-    356.74,
-    280.18
+    242.4,
+    323.34,
+    336.61,
+    305.23,
+    353.2,
+    298.73,
+    296.08,
+    345.94,
+    355.21,
+    238.77
   ],
-  "interaction_method": "full_page_navigation",
-  "notes": [],
+  "interaction_method": "Footwear sidebar mouse click to verified painted grid",
+  "interactions": [
+    {
+      "action": "apply",
+      "ms": 242.4,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 323.34,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 336.61,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 305.23,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 353.2,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 298.73,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 296.08,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 345.94,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 355.21,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/?ep_filter_product_cat=footwear"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 238.77,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/"
+        }
+      ]
+    }
+  ],
+  "apply_ms": [
+    242.4,
+    336.61,
+    353.2,
+    296.08,
+    355.21
+  ],
+  "reset_ms": [
+    323.34,
+    305.23,
+    298.73,
+    345.94,
+    238.77
+  ],
+  "chrome_version": "Chrome/159.0.8154.112",
   "summary": {
-    "initial_load_p50_ms": 329.8,
-    "initial_load_p95_ms": 347.98,
+    "initial_load_p50_ms": 223.25,
+    "initial_load_p95_ms": 273.81,
+    "apply_p50_ms": 336.61,
+    "apply_p95_ms": 354.81,
+    "reset_p50_ms": 305.23,
+    "reset_p95_ms": 341.42,
     "interaction_samples": 10,
-    "interaction_p50_ms": 295.49,
-    "interaction_p95_ms": 338.29
+    "interaction_p50_ms": 314.28,
+    "interaction_p95_ms": 354.31
   }
 }

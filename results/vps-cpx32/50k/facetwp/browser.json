@@ -1,34 +1,324 @@
 {
   "mode": "facetwp",
-  "recorded_at_utc": "2026-12-29T11:59:35.241Z",
+  "recorded_at_utc": "2026-12-30T12:52:18.541Z",
   "chrome_binary": "/usr/bin/google-chrome",
   "viewport": "1440x900",
   "initial_load_ms": [
-    2015.16,
-    1899.82,
-    1908.03,
-    1760.95,
-    1897.99
+    1291.97,
+    1312.17,
+    1412.33,
+    1294.77,
+    1361.1
   ],
   "interaction_ms": [
-    3174.5,
-    2993.9,
-    3183.2,
-    2977,
-    3663.8,
-    2946.8,
-    3017.7,
-    2843.3,
-    3081.1,
-    2847.6
+    3132.15,
+    2496.53,
+    3164.03,
+    2397.41,
+    3163.71,
+    2380.48,
+    3196.58,
+    2380.61,
+    3447.46,
+    2247.21
   ],
-  "interaction_method": "ajax_dom_mutation",
-  "notes": [],
+  "interaction_method": "Footwear sidebar mouse click to verified painted grid",
+  "interactions": [
+    {
+      "action": "apply",
+      "ms": 3132.15,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[\"footwear\"],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{\"fwp_product_cat\":\"footwear\"},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2496.53,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 3164.03,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[\"footwear\"],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{\"fwp_product_cat\":\"footwear\"},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2397.41,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 3163.71,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[\"footwear\"],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{\"fwp_product_cat\":\"footwear\"},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2380.48,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 3196.58,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[\"footwear\"],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{\"fwp_product_cat\":\"footwear\"},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2380.61,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 3447.46,
+      "active": true,
+      "ids": [
+        194250,
+        194219,
+        194186,
+        194175,
+        194161,
+        194160,
+        194158,
+        194156,
+        194148,
+        194142,
+        194137,
+        194118
+      ],
+      "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/?fwp_product_cat=footwear",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[\"footwear\"],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{\"fwp_product_cat\":\"footwear\"},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2247.21,
+      "active": false,
+      "ids": [
+        194258,
+        194257,
+        194251,
+        194250,
+        194249,
+        194242,
+        194241,
+        194236,
+        194235,
+        194229,
+        194228,
+        194227
+      ],
+      "url": "http://127.0.0.1:18080/",
+      "requests": [
+        {
+          "method": "POST",
+          "url": "http://127.0.0.1:18080/",
+          "body": "{\"action\":\"facetwp_refresh\",\"data\":{\"facets\":{\"search\":\"\",\"product_cat\":[],\"product_brand\":[],\"color\":[],\"size\":[],\"price\":[],\"stock\":[]},\"frozen_facets\":{},\"http_params\":{\"get\":{},\"uri\":\"\",\"url_vars\":[]},\"template\":\"wp\",\"extras\":{\"pager\":true,\"sort\":\"default\"},\"soft_refresh\":0,\"is_bfcache\":1,\"first_load\":0,\"paged\":1}}"
+        }
+      ]
+    }
+  ],
+  "apply_ms": [
+    3132.15,
+    3164.03,
+    3163.71,
+    3196.58,
+    3447.46
+  ],
+  "reset_ms": [
+    2496.53,
+    2397.41,
+    2380.48,
+    2380.61,
+    2247.21
+  ],
+  "chrome_version": "Chrome/159.0.8154.112",
   "summary": {
-    "initial_load_p50_ms": 1899.82,
-    "initial_load_p95_ms": 1993.73,
+    "initial_load_p50_ms": 1312.17,
+    "initial_load_p95_ms": 1402.08,
+    "apply_p50_ms": 3164.03,
+    "apply_p95_ms": 3397.28,
+    "reset_p50_ms": 2380.61,
+    "reset_p95_ms": 2476.71,
     "interaction_samples": 10,
-    "interaction_p50_ms": 3005.8,
-    "interaction_p95_ms": 3447.53
+    "interaction_p50_ms": 2814.34,
+    "interaction_p95_ms": 3334.56
   }
 }

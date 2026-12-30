@@ -1,8 +1,8 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "run_id": "vps-cpx32-10k-elasticpress",
   "environment_class": "dedicated-vps-official",
-  "recorded_at_utc": "2026-12-29T10:41:14.151539+00:00",
+  "recorded_at_utc": "2026-12-30T11:33:22.086607+00:00",
   "catalog_profile": "10k",
   "generator_sha256": "633e72ea3e7c177956ca5cea2fcd0c8a5b2eac92676d9541f224a5ec2585149f",
   "seed": 20261223,
@@ -12,20 +12,21 @@
     "cpu_model": "AMD EPYC-Genoa Processor",
     "cpu_cores": 4,
     "ram_total_mib": 7745,
-    "es_heap_opts": "-Xms1g -Xmx1g",
-    "mariadb_buffer_pool": "512M",
+    "es_heap_opts": "-Xms1536m -Xmx1536m",
+    "mariadb_buffer_pool": "1024M",
     "wp_fpm_max_children": 16,
     "gateway_fpm_max_children": 8
   },
   "versions": {
     "wordpress": "7.1.2",
-    "woocommerce": "11.4.1",
+    "woocommerce": "11.4.2",
     "theme": "storefront 4.6.2",
     "php": "8.4.28",
     "mariadb": "mariadb from 11.4.14-MariaDB, client 15.2 for debian-linux-gnu (x86_64) using  EditLine wrapper",
     "elasticsearch": "8.19.17",
     "es_gateway": "0.28.8",
-    "xfacets": "0.2.2",
+    "chrome_version": "Google Chrome 159.0.8154.112",
+    "xfacets": "0.2.3",
     "facetwp": "4.3.3",
     "elasticpress": "5.3.7"
   },
@@ -40,10 +41,28 @@
     "colors": 20,
     "sizes": 12
   },
+  "effective_settings": {
+    "woocommerce_hide_out_of_stock_items": "no",
+    "woocommerce_default_catalog_orderby": "date",
+    "xfacets_match_variations": null,
+    "elasticpress_match_type": "all",
+    "facetwp_wc_index_all": null,
+    "elasticpress_active_features": [
+      "search",
+      "woocommerce",
+      "facets",
+      "related_posts",
+      "searchordering"
+    ]
+  },
   "harness_disclosures": [
-    "XFacets single-IP per-minute REST rate limiter raised to 100000 for single-client load generation.",
-    "XFacets REST slow-query circuit-breaker threshold raised to 60s so slow local SQL queries at 10k/50k are measured rather than short-circuited to 503 during warmup.",
-    "Observational X-Bench-Engine and X-Bench-Fallback HTTP headers added without modifying query execution.",
-    "Only the tested filtering plugin is active per run; database restored from identical clean SQL snapshot."
+    "Each mode restores the clean catalog snapshot and uses 12 products per page.",
+    "Post-run batches change price and stock. Storage covers separate indexes only.",
+    "Response sizes are decoded body bytes. Interactive transports differ by plugin.",
+    "The initial incremental reindex uses 100 unchanged parents.",
+    "C5 stops and pauses Elasticsearch separately. The gateway shares its network namespace, so stopping ES can also interrupt gateway connectivity.",
+    "Storefront renders sidebar-1 once. The bridge opts the main catalog query into ElasticPress.",
+    "S5 stock_status=instock adds a parent _stock_status=instock meta query. It does not correlate stock with a child variation.",
+    "Post-sync primary match_type is measured separately from request-only any controls. Controls capture the main ES query and aggregations."
   ]
 }

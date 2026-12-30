@@ -1,54 +1,76 @@
-# Official Run Notes — `vps-cpx32` (2026-12-29)
+# Official Run Notes — `vps-cpx32` (2026-12-30)
 
-## Environment & Actual Runtime Parameters
+## Environment & Verified Runtime Parameters
 
 This official run executed on a clean, disposable Hetzner Cloud `CPX32` (`fsn1`, 4 vCPU AMD
 EPYC-Genoa, 7.6 GiB RAM, 150 GB NVMe, Ubuntu 24.04) that was deleted immediately after syncing
-these artifacts.
+these artifacts. Every per-mode `manifest.json` captures live container settings dynamically:
 
-Actual container runtime settings used during all `10k` and `50k` runs:
-
-- **Elasticsearch (`8.19.17`):** `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"` (1.5 GiB JVM heap)
-- **MariaDB (`11.4.14`):** `--innodb-buffer-pool-size=1G` (1 GiB InnoDB buffer pool)
-- **PHP (`8.4.28`):** `16` WordPress PHP-FPM workers (`wp-fpm-pool.conf`), `8` Gateway FPM workers
-- **WPXFacets (`0.2.2`, Gateway `0.28.8`):** installed from the exact published `v0.2.2` ZIP
-  (SHA-256 `06db1448b74f92d6993303535e3973d681fff03be7ee8d2d07f29a66cc786e0f`), with opt-in
-  `general.product.match_variations = true`. XFacets's single-IP REST traffic guard was configured
-  through its documented WordPress filters within plugin clamps (`600 req / 10 s`, `10` failures /
-  `10.0 s` slow-query threshold) so single-client concurrency testing was not rate-limited.
+- **WordPress / WooCommerce / Theme:** WordPress `7.1.2`, WooCommerce `11.4.2`, Storefront `4.6.2`
+  (`woocommerce_hide_out_of_stock_items = no`, `woocommerce_default_catalog_orderby = date`,
+  `woocommerce_coming_soon = no`, `woocommerce_store_pages_only = no`).
+- **Elasticsearch (`8.19.17`):** `ES_JAVA_OPTS="-Xms1536m -Xmx1536m"` (`1.5 GiB` JVM heap).
+- **MariaDB (`11.4.14`):** `--innodb-buffer-pool-size=1G` (`1024M` verified via `SELECT @@innodb_buffer_pool_size`).
+- **PHP (`8.4.28`):** `16` WordPress PHP-FPM workers (`wp-fpm-pool.conf`), `8` Gateway FPM workers.
+- **WPXFacets (`0.2.3`, Gateway `0.28.8`):** installed from the exact published `v0.2.3` ZIP
+  (SHA-256 `12d9d6523017db5a11f7ca77fbbbdf93b34c7843e0522b75516d3656546ebed3`), with opt-in
+  `general.product.match_variations = true` and zero bridge query rewrites. WPXFacets' single-IP
+  REST traffic guard was configured through its documented WordPress filters within plugin clamps
+  (`600 req / 10 s`, `10` failures / `10.0 s` slow-query threshold) so single-client concurrency
+  sweeps were not rate-limited.
 - **ElasticPress (`5.3.7`):** installed from WordPress.org (`Search`, `WooCommerce`, `Facets`
-  enabled; default `match_type = all`).
-- **FacetWP (`4.3.3`):** tested from the available licensed copy (`wc_enable_variations = yes`,
-  matching 7 storefront facets). FacetWP `4.4` and `4.5` official changelogs were audited and
-  showed no documented changes to `wp_facetwp_index` schema or WooCommerce query execution; a
-  follow-up run on `4.5+` is planned.
-- **Headless Chrome:** Google Chrome `159.0.8154.112`, viewport `1440x900`, `5` initial loads +
-  `10` real facet clicks per mode.
-
-> **Manifest clarification:** The per-mode `manifest.json` files inside `results/vps-cpx32/` were
-> recorded before `harness/collect_manifest.py` was updated to inspect live container memory flags
-> dynamically, so those historical JSON files still show the script's original template strings
-> (`-Xms1g -Xmx1g`, `512M`, and `100000 / 60s`). The actual values applied on the `CPX32` host are
-> the `1.5 GiB` ES heap, `1 GiB` MariaDB InnoDB buffer pool, and `600 req / 10 s` + `10.0 s`
-> XFacets clamps documented above.
+  active; Storefront renders `sidebar-1` once, verified by `widgets_pass: true`; post-sync
+  `match_type = all` verified via Features API; untimed `all` vs `any` + `S3_category_archive`
+  controls archived in `elasticpress_queries.json`). S5 stock filtering uses a disclosed parent
+  `_stock_status = instock` meta query baseline.
+- **FacetWP (`4.3.3`):** tested with `wc_enable_variations = yes`, `wc_index_all = yes` (matching
+  WooCommerce's out-of-stock visibility), `woo/price` slider with `source_other = woo/price` and
+  `compare_type = intersect`, and native `soft_refresh = 1` on `S6` and subsequent `S5` pages.
+- **Headless Chrome:** Google Chrome `159.0.8154.112`, viewport `1440x900`, `5` warm initial loads
+  plus `10` real `Input.dispatchMouseEvent` clicks on the visible `Footwear` control (`5` apply +
+  `5` reset), verifying active state and 12 valid grid product IDs across a double-rAF paint
+  boundary.
+- **Sampling & Concurrency:** `50` warm samples/scenario at `10k`, `30` warm samples/scenario at
+  `50k`; balanced `S2 + S4` concurrency mix (`40` requests per concurrency level at `c = 1, 5, 10`);
+  one single-restart sequential first-request pass (`S1`–`S6`); symmetric Elasticsearch outages
+  (`C5a_es_stopped` and `C5b_es_paused`, `3` requests each) on both ES engines; and `3` post-run
+  rounds of real `+EUR 1` price + stock-toggle mutations on `100` simple products followed by
+  restoration.
 
 ## Verified Mode-Specific Observations
 
-1. **WooCommerce 11.4.1 Coming Soon mode:** Disabled explicitly (`woocommerce_coming_soon = no`,
-   `woocommerce_store_pages_only = no`) before running all `10k` and `50k` modes so storefront
-   HTML responses rendered real product grids rather than the Coming Soon splash page.
-2. **ElasticPress `5.3.7` `S3_multi_facet_disjunctive = 0` hits:** Verified in source
-   (`includes/classes/Feature/Facets/Facets.php:687` and `Types/Taxonomy/FacetType.php:264–278`).
-   ElasticPress exposes only a global `match_type` (`all` vs `any`) with no per-facet `OR`
-   combined with cross-facet `AND` out of the box.
-3. **FacetWP `4.3.3` `50k` CLI memory limit:** FacetWP's native single-process indexer
-   (`wp facetwp index` / `FWP()->indexer->index()`) exhausted `2 GiB` PHP RAM during the `50k`
-   catalog build because its loop does not call `wp_cache_flush()`. `scripts/configure-mode.php`
-   wraps FacetWP's own `manage_temp_table()` + `index_post()` loop with `wp_cache_flush()` and
-   `gc_collect_cycles()` every `1,000` posts, completing `50k` indexing cleanly in `1,003.4 s`.
-4. **FacetWP `4.3.3` `S4_search_plus_facets` `50k` truncation (`136/635`):** Verified in source
-   (`facetwp/includes/facets/search.php:52–62`). FacetWP's default WordPress search facet
-   hardcodes `'posts_per_page' => 200` before intersecting with active Category and Price facets,
-   silently truncating `79%` of valid hits on `S4` at `50k` (whereas at `10k` only `129` total
-   products matched `Wanderschuhe`, so the `200`-post cap was not hit).
-
+1. **WPXFacets (`0.2.3`, both Managed and Core Free) passed `6/6` correctness checks** at both
+   `10k` and `50k` (`0/150` and `0/750` variation-stock traps, exact `S3` disjunctive counts, exact
+   `S4` search+facet totals, deterministic `S6` price order). At `50k`, `S1` (`50,000`) and `S6`
+   (`10,023`) returned Elasticsearch's default `track_total_hits: 10000` lower bound (`relation: gte`)
+   on both ES engines, verified against `expected >= 10,000`.
+2. **ElasticPress (`5.3.7`) `S3_multi_facet_disjunctive = 0` hits:** Verified in source
+   (`includes/classes/Feature/Facets/Facets.php:687` and `Types/Taxonomy/FacetType.php:264–278`)
+   and in archived `elasticpress_queries.json`. Under `match_type = all`, multi-brand `S3` returns
+   `0` hits (`10k` and `50k`). Under the request-scoped `any` control, `S2 + Brand` widens instead
+   of narrowing (`2,090 -> 2,423` at `10k`; `9,961 -> 10,000+` at `50k`) and `S3` leaks non-Footwear
+   products; only a dedicated WooCommerce category archive combined with `any` reaches `199` / `839`.
+3. **ElasticPress (`5.3.7`) `S5_variation_stock` parent-level overmatching:** Returns `259/71` at
+   `10k` (`188` excess: all `150` seeded `Black + M` / `Navy + M` traps + `38` others) and
+   `1,259/378` at `50k` (`881` excess: `815` unavailable combinations including all `750` seeded
+   traps + `66` nonexistent combinations).
+4. **FacetWP (`4.3.3`) `S4_search_plus_facets` `50k` truncation (`144/635`):** Verified in source
+   (`facetwp/includes/facets/search.php:52–62`). Hardcoded `'posts_per_page' => 200` caps keyword
+   matches (`845 -> 200`) before intersecting with Category and Price, dropping `77.3%` of valid
+   results at `50k` (at `10k`, only `171` keyword hits existed, so `129/129` passed).
+5. **FacetWP (`4.3.3`) `S5_variation_stock` binary stock trade-off (`239/71` at `10k`, `1,193/378`
+   at `50k`):** Verified in source (`facetwp/includes/integrations/woocommerce/woocommerce.php:400,446-451`).
+   `woo/stock_status` indexes only parent `product` posts, never `product_variation` rows. With
+   `wc_index_all = yes` (required to match `woocommerce_hide_out_of_stock_items = no` on `S1–S4,S6`),
+   FacetWP indexes out-of-stock variations too and leaks `168` false positives at `10k` (`150/150`
+   traps) and `815` false positives at `50k` (`750/750` traps).
+6. **FacetWP (`4.3.3`) `50k` CLI indexing memory:** Native `FWP()->indexer->index()` lacks periodic
+   `wp_cache_flush()` and exhausted `2 GiB` PHP RAM during the initial `50k` build; our harness
+   flushes object cache + GC every `1,000` posts, finishing `50k` (`491,596` rows, `80.2 MiB`) in
+   `1,322.0 s` (`22.0 min`) at `257.6 MiB` peak PHP memory.
+7. **Symmetric `C5` Elasticsearch outages (`Footwear` selected):** Both `C5a_es_stopped` and
+   `C5b_es_paused` ran `3` requests each on both ES engines. WPXFacets Managed preserved the exact
+   `Footwear` filter (`2,090/2,090` at `10k`, `9,961/9,961` at `50k`, `all_ids_in_footwear = true`
+   on all `3/3` samples for both faults); ElasticPress lost the `ep_filter_product_cat` filter on
+   every request (`10,000/2,090` at `10k`, `50,000/9,961` at `50k`, `all_ids_in_footwear = false`)
+   and stalled `5.20 s` per request under `C5b_es_paused` vs Managed's `2.52 s` at `50k`.

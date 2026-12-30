@@ -1,34 +1,314 @@
 {
   "mode": "xfacets-local",
-  "recorded_at_utc": "2026-12-29T12:11:56.398Z",
+  "recorded_at_utc": "2026-12-30T13:09:25.331Z",
   "chrome_binary": "/usr/bin/google-chrome",
   "viewport": "1440x900",
   "initial_load_ms": [
-    2029.38,
-    1984.7,
-    1884.9,
-    1936.99,
-    1985.36
+    2335.05,
+    1947.49,
+    1990.48,
+    1934.48,
+    1893.92
   ],
   "interaction_ms": [
-    1101.4,
-    1887.1,
-    1065.5,
-    1843.2,
-    1001.3,
-    1788.2,
-    1034.8,
-    1794,
-    971.2,
-    1830.6
+    1635.68,
+    2043.66,
+    1582.74,
+    2034.58,
+    1626.29,
+    2000.52,
+    1606.81,
+    1994.99,
+    1611.86,
+    2094.71
   ],
-  "interaction_method": "ajax_dom_mutation",
-  "notes": [],
+  "interaction_method": "Footwear sidebar mouse click to verified painted grid",
+  "interactions": [
+    {
+      "action": "apply",
+      "ms": 1635.68,
+      "active": true,
+      "ids": [
+        92948,
+        106307,
+        122698,
+        131159,
+        143277,
+        167414,
+        184767,
+        57788,
+        77829,
+        83604,
+        88728,
+        122977
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance&f_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat%5B%5D=footwear&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2043.66,
+      "active": false,
+      "ids": [
+        151443,
+        111692,
+        150570,
+        164215,
+        184823,
+        68480,
+        78730,
+        123966,
+        127374,
+        115876,
+        153393,
+        187412
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat=&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 1582.74,
+      "active": true,
+      "ids": [
+        92948,
+        106307,
+        122698,
+        131159,
+        143277,
+        167414,
+        184767,
+        57788,
+        77829,
+        83604,
+        88728,
+        122977
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance&f_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat%5B%5D=footwear&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2034.58,
+      "active": false,
+      "ids": [
+        151443,
+        111692,
+        150570,
+        164215,
+        184823,
+        68480,
+        78730,
+        123966,
+        127374,
+        115876,
+        153393,
+        187412
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat=&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 1626.29,
+      "active": true,
+      "ids": [
+        92948,
+        106307,
+        122698,
+        131159,
+        143277,
+        167414,
+        184767,
+        57788,
+        77829,
+        83604,
+        88728,
+        122977
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance&f_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat%5B%5D=footwear&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2000.52,
+      "active": false,
+      "ids": [
+        151443,
+        111692,
+        150570,
+        164215,
+        184823,
+        68480,
+        78730,
+        123966,
+        127374,
+        115876,
+        153393,
+        187412
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat=&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 1606.81,
+      "active": true,
+      "ids": [
+        92948,
+        106307,
+        122698,
+        131159,
+        143277,
+        167414,
+        184767,
+        57788,
+        77829,
+        83604,
+        88728,
+        122977
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance&f_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat%5B%5D=footwear&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 1994.99,
+      "active": false,
+      "ids": [
+        151443,
+        111692,
+        150570,
+        164215,
+        184823,
+        68480,
+        78730,
+        123966,
+        127374,
+        115876,
+        153393,
+        187412
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat=&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "apply",
+      "ms": 1611.86,
+      "active": true,
+      "ids": [
+        92948,
+        106307,
+        122698,
+        131159,
+        143277,
+        167414,
+        184767,
+        57788,
+        77829,
+        83604,
+        88728,
+        122977
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance&f_product_cat=footwear",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat%5B%5D=footwear&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    },
+    {
+      "action": "reset",
+      "ms": 2094.71,
+      "active": false,
+      "ids": [
+        151443,
+        111692,
+        150570,
+        164215,
+        184823,
+        68480,
+        78730,
+        123966,
+        127374,
+        115876,
+        153393,
+        187412
+      ],
+      "url": "http://127.0.0.1:18080/?f_page=1&f_sort=relevance",
+      "requests": [
+        {
+          "method": "GET",
+          "url": "http://127.0.0.1:18080/wp-json/xfacets/v1/search/products?f_search=&f_search_excluded=&f_product_cat=&f_product_cat_excluded=&f_product_brand=&f_product_brand_excluded=&f_color=&f_color_excluded=&f_size=&f_size_excluded=&f_price=&f_price_excluded=&f_stock=&f_stock_excluded=&f_sort=relevance&f_limit=12&f_page=1"
+        }
+      ]
+    }
+  ],
+  "apply_ms": [
+    1635.68,
+    1582.74,
+    1626.29,
+    1606.81,
+    1611.86
+  ],
+  "reset_ms": [
+    2043.66,
+    2034.58,
+    2000.52,
+    1994.99,
+    2094.71
+  ],
+  "chrome_version": "Chrome/159.0.8154.112",
   "summary": {
-    "initial_load_p50_ms": 1984.7,
-    "initial_load_p95_ms": 2020.58,
+    "initial_load_p50_ms": 1947.49,
+    "initial_load_p95_ms": 2266.14,
+    "apply_p50_ms": 1611.86,
+    "apply_p95_ms": 1633.8,
+    "reset_p50_ms": 2034.58,
+    "reset_p95_ms": 2084.5,
     "interaction_samples": 10,
-    "interaction_p50_ms": 1444.8,
-    "interaction_p95_ms": 1867.35
+    "interaction_p50_ms": 1815.34,
+    "interaction_p95_ms": 2071.74
   }
 }

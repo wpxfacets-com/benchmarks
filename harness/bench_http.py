@@ -17,7 +17,7 @@ from typing import Any
 
 import requests
 
-from adapters import execute_scenario
+from adapters import QueryOutcome, execute_scenario
 
 
 def percentile(values: list[float], p: float) -> float:
@@ -33,9 +33,9 @@ def percentile(values: list[float], p: float) -> float:
 
 
 def summarize_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
-    latencies = [s["elapsed_ms"] for s in samples if s["status_code"] == 200]
-    errors = sum(1 for s in samples if s["status_code"] != 200)
-    fallbacks = sum(1 for s in samples if s["fallback_reason"] not in ("", "none"))
+    latencies = [s["elapsed_ms"] for s in samples if s["status_code"] == 200 and s.get("valid_grid", True)]
+    errors = len(samples) - len(latencies)
+    fallbacks = sum(1 for s in samples if s["fallback_reason"] not in ("", "none", "filter_mode"))
     status_counts: dict[str, int] = {}
     for s in samples:
         code = str(s["status_code"])
@@ -56,6 +56,22 @@ def summarize_samples(samples: list[dict[str, Any]]) -> dict[str, Any]:
         "max_ms": round(max(latencies), 2) if latencies else 0.0,
         "mean_ms": round(statistics.mean(latencies), 2) if latencies else 0.0,
         "avg_response_bytes": avg_bytes,
+        "response_bytes": sum(s["response_bytes"] for s in samples),
+    }
+
+
+def sample_row(out: QueryOutcome, sid: str, index: int) -> dict[str, Any]:
+    return {
+        "scenario_id": sid,
+        "sample_idx": index,
+        "status_code": out.status_code,
+        "elapsed_ms": round(out.elapsed_ms, 2),
+        "response_bytes": out.response_bytes,
+        "total_count": out.total_count,
+        "count_relation": out.count_relation,
+        "engine": out.engine,
+        "fallback_reason": out.fallback_reason,
+        "transport_kind": out.transport_kind,
     }
 
 
@@ -65,6 +81,7 @@ def main() -> None:
     parser.add_argument("--mode", required=True)
     parser.add_argument("--scenarios", required=True)
     parser.add_argument("--out-dir", required=True)
+    parser.add_argument("--ground-truth", type=Path, required=True)
     parser.add_argument("--samples", type=int, default=0)
     parser.add_argument("--conc-requests", type=int, default=0)
     parser.add_argument("--cold-reset-cmd", default="")
@@ -80,160 +97,111 @@ def main() -> None:
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1. Cold run: restart DB + ES + PHP-FPM, then capture first uncached request per scenario.
+    truth = json.loads(args.ground_truth.read_text())
+    gate = json.loads((out_dir / "correctness.json").read_text())
+    if not gate["timing_gate_pass"] or gate["mode"] != args.mode or gate["profile"] != truth["profile"]:
+        parser.error("A passing preflight for this mode and profile is required")
+    checks = {r["scenario_id"]: r for r in gate["checks"]}
+    if truth["profile"] in ("10k", "50k"):
+        conc_reqs = max(40, conc_reqs)
+    conc_reqs += conc_reqs % 2  # equal proportions
+
+    # 1. Only S1 is the first storefront request after the single restart.
     cold_rows: list[dict[str, Any]] = []
     if args.cold_reset_cmd:
         print("  Resetting services for COLD measurement...")
-        subprocess.run(args.cold_reset_cmd, shell=True, check=True)
-        deadline = time.time() + 45.0
-        while time.time() < deadline:
-            try:
-                r = requests.get(f"{args.base_url.rstrip('/')}/wp-json/", timeout=5.0)
-                if r.status_code == 200:
-                    break
-            except Exception:  # noqa: BLE001
-                pass
-            time.sleep(1.0)
+        subprocess.run([args.cold_reset_cmd], check=True)
 
     session = requests.Session()
+    valid_ids = {sid: set(exp["strict_ids"]) for sid, exp in truth["scenarios"].items()}
+
+    def matches_check(sid, out):
+        check = checks[sid]
+        ids = out.parent_ids
+        return (
+            out.successful(args.mode) and out.engine == check["engine"]
+            and out.total_count == check["observed_total"]
+            and out.count_relation == check["count_relation"]
+            and bool(ids) and len(ids) == len(set(ids)) == len(check["observed_page_ids"])
+            and set(ids) <= valid_ids[sid]
+            and (check["ordering_pass"] is None or ids == check["observed_page_ids"])
+        )
+
     for sc in scenarios:
-        out = execute_scenario(session, args.base_url, args.mode, sc, surface="interactive")
-        row = {
-            "phase": "cold",
-            "surface": "interactive",
-            "scenario_id": sc["id"],
-            "sample_idx": 1,
-            "status_code": out.status_code,
-            "elapsed_ms": round(out.elapsed_ms, 2),
-            "response_bytes": out.response_bytes,
-            "total_count": out.total_count,
-            "engine": out.engine,
-            "fallback_reason": out.fallback_reason,
-            "transport_kind": out.transport_kind,
-        }
+        out = execute_scenario(session, args.base_url, args.mode, sc)
+        row = sample_row(out, sc["id"], 1)
+        row.update(phase="cold", surface="interactive", matches_check=matches_check(sc["id"], out))
         cold_rows.append(row)
         print(f"  [COLD {sc['id']}] {row['elapsed_ms']:.1f}ms (http={row['status_code']}, total={row['total_count']})")
 
-    # 2. Warm run: warmup + N samples per scenario.
-    warm_rows: list[dict[str, Any]] = []
-    warm_summary: dict[str, Any] = {}
-    for sc in scenarios:
-        for _ in range(warmup):
-            execute_scenario(session, args.base_url, args.mode, sc, surface="interactive")
+    # 2. Keep warm capability timings, even for empty S3. Only stable, passing
+    # interactive observations qualify for a comparison.
+    warm_rows = []
 
-        sc_samples: list[dict[str, Any]] = []
-        for idx in range(1, n_samples + 1):
-            out = execute_scenario(session, args.base_url, args.mode, sc, surface="interactive")
-            row = {
-                "phase": "warm",
-                "surface": "interactive",
-                "scenario_id": sc["id"],
-                "sample_idx": idx,
-                "status_code": out.status_code,
-                "elapsed_ms": round(out.elapsed_ms, 2),
-                "response_bytes": out.response_bytes,
-                "total_count": out.total_count,
-                "engine": out.engine,
-                "fallback_reason": out.fallback_reason,
-                "transport_kind": out.transport_kind,
-            }
-            sc_samples.append(row)
-            warm_rows.append(row)
+    def measure_warm(sc, surface, warmups, samples):
+        sid = sc["id"]
+        for _ in range(warmups):
+            execute_scenario(session, args.base_url, args.mode, sc, surface=surface)
+        rows = []
+        for index in range(1, samples + 1):
+            out = execute_scenario(session, args.base_url, args.mode, sc, surface=surface)
+            row = sample_row(out, sid, index)
+            row.update(phase="warm", surface=surface,
+                       matches_check=matches_check(sid, out) if surface == "interactive" else None)
+            rows.append(row)
+        warm_rows.extend(rows)
+        stats = summarize_samples(rows)
+        if surface == "interactive":
+            stats["comparison_pass"] = checks[sid]["comparison_pass"] and all(r["matches_check"] for r in rows)
+        print(f"  [WARM {surface} {sid}] p50={stats['p50_ms']}ms p95={stats['p95_ms']}ms "
+              f"p99={stats['p99_ms']}ms err={stats['error_count']} fb={stats['fallback_count']}")
+        if stats["error_count"]:
+            time.sleep(6.0)  # allow the circuit breaker cooldown to expire
+        return stats
 
-        stats = summarize_samples(sc_samples)
-        warm_summary[sc["id"]] = stats
-        print(
-            f"  [WARM {sc['id']}] p50={stats['p50_ms']}ms p95={stats['p95_ms']}ms "
-            f"p99={stats['p99_ms']}ms err={stats['error_count']} fb={stats['fallback_count']}"
-            + (f" statuses={stats['status_counts']}" if stats["error_count"] > 0 else "")
-        )
-        # Allow a tripped 5s circuit-breaker cooldown to expire so a slow scenario never bleeds into the next one.
-        if stats["error_count"] > 0:
-            print("  [COOLDOWN] Sleeping 6s after non-200 responses so circuit-breaker state does not bleed into the next scenario...")
-            time.sleep(6.0)
+    warm_summary = {sc["id"]: measure_warm(sc, "interactive", warmup, n_samples) for sc in scenarios}
+    ssr_summary = {
+        sc["id"]: measure_warm(sc, "ssr", 3, min(15, n_samples))
+        for sc in scenarios if sc["id"] in ("S1_shop_initial", "S3_multi_facet_disjunctive")
+    }
 
-    # Also measure SSR full-page render for S1 and S3 (apples-to-apples HTML document comparison).
-    ssr_summary: dict[str, Any] = {}
-    ssr_samples_n = min(15, n_samples)
-    for sid in ("S1_shop_initial", "S3_multi_facet_disjunctive"):
-        sc = next(s for s in scenarios if s["id"] == sid)
-        for _ in range(3):
-            execute_scenario(session, args.base_url, args.mode, sc, surface="ssr")
-        sc_samples = []
-        for idx in range(1, ssr_samples_n + 1):
-            out = execute_scenario(session, args.base_url, args.mode, sc, surface="ssr")
-            row = {
-                "phase": "warm",
-                "surface": "ssr",
-                "scenario_id": sid,
-                "sample_idx": idx,
-                "status_code": out.status_code,
-                "elapsed_ms": round(out.elapsed_ms, 2),
-                "response_bytes": out.response_bytes,
-                "total_count": out.total_count,
-                "engine": out.engine,
-                "fallback_reason": out.fallback_reason,
-                "transport_kind": out.transport_kind,
-            }
-            sc_samples.append(row)
-            warm_rows.append(row)
-        ssr_summary[sid] = summarize_samples(sc_samples)
-        print(f"  [SSR  {sid}] p50={ssr_summary[sid]['p50_ms']}ms p95={ssr_summary[sid]['p95_ms']}ms")
-
-    # 3. Concurrency sweep on S3 + S4 mix.
+    # 3. Sweep the same two non-empty grids regardless of S3 capabilities.
     mix = [
-        next(s for s in scenarios if s["id"] == "S3_multi_facet_disjunctive"),
+        next(s for s in scenarios if s["id"] == "S2_single_facet"),
         next(s for s in scenarios if s["id"] == "S4_search_plus_facets"),
     ]
-    conc_rows: list[dict[str, Any]] = []
-    conc_summary: dict[str, Any] = {}
+    conc_rows = []
+    conc_summary = {}
     for c in conc_levels:
-        total_reqs = min(conc_reqs, max(c * 4, n_samples))
-
         def worker(job_idx: int) -> dict[str, Any]:
             sc = mix[job_idx % len(mix)]
             with requests.Session() as local_sess:
-                out = execute_scenario(local_sess, args.base_url, args.mode, sc, surface="interactive")
-            return {
-                "concurrency": c,
-                "scenario_id": sc["id"],
-                "sample_idx": job_idx + 1,
-                "status_code": out.status_code,
-                "elapsed_ms": round(out.elapsed_ms, 2),
-                "response_bytes": out.response_bytes,
-                "total_count": out.total_count,
-                "engine": out.engine,
-                "fallback_reason": out.fallback_reason,
-            }
+                out = execute_scenario(local_sess, args.base_url, args.mode, sc)
+            row = sample_row(out, sc["id"], job_idx + 1)
+            row.update(concurrency=c, valid_grid=matches_check(sc["id"], out))
+            return row
 
         t_start = time.perf_counter()
         with concurrent.futures.ThreadPoolExecutor(max_workers=c) as pool:
-            batch = list(pool.map(worker, range(total_reqs)))
+            batch = list(pool.map(worker, range(conc_reqs)))
         wall_s = time.perf_counter() - t_start
         conc_rows.extend(batch)
         st = summarize_samples(batch)
+        st["comparison_pass"] = all(checks[sc["id"]]["comparison_pass"] for sc in mix) and not st["error_count"]
         st["wall_seconds"] = round(wall_s, 3)
         st["throughput_rps"] = round(st["ok_samples"] / wall_s, 2) if wall_s > 0 else 0.0
         conc_summary[f"c{c}"] = st
         print(f"  [CONC c={c}] p50={st['p50_ms']}ms p95={st['p95_ms']}ms rps={st['throughput_rps']} err={st['error_count']}")
 
     # Persist raw CSVs and summary JSON.
-    csv_fields = [
-        "phase", "surface", "scenario_id", "sample_idx", "status_code",
-        "elapsed_ms", "response_bytes", "total_count", "engine", "fallback_reason", "transport_kind",
-    ]
     with (out_dir / "samples_http.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=csv_fields)
+        w = csv.DictWriter(f, fieldnames=list(cold_rows[0]))
         w.writeheader()
         w.writerows(cold_rows)
         w.writerows(warm_rows)
 
-    conc_fields = [
-        "concurrency", "scenario_id", "sample_idx", "status_code",
-        "elapsed_ms", "response_bytes", "total_count", "engine", "fallback_reason",
-    ]
     with (out_dir / "samples_concurrency.csv").open("w", newline="") as f:
-        w = csv.DictWriter(f, fieldnames=conc_fields)
+        w = csv.DictWriter(f, fieldnames=list(conc_rows[0]))
         w.writeheader()
         w.writerows(conc_rows)
 
@@ -245,7 +213,9 @@ def main() -> None:
         "cold": {r["scenario_id"]: r for r in cold_rows},
         "warm_interactive": warm_summary,
         "warm_ssr": ssr_summary,
-        "concurrency_s3_s4_mix": conc_summary,
+        "concurrency_s2_s4_mix": conc_summary,
+        "cold_phase_method": "single_restart_sequential" if args.cold_reset_cmd else "no_reset_sequential",
+        "response_bytes_method": "sum of decoded response body bytes",
     }
     (out_dir / "summary_http.json").write_text(json.dumps(summary, indent=2) + "\n")
     print(f"HTTP benchmark summary written: {out_dir / 'summary_http.json'}")

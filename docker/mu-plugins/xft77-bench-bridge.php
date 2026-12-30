@@ -113,6 +113,7 @@ add_filter(
 	static function ( $response ) {
 		if ( $response instanceof WP_REST_Response && is_array( $GLOBALS['xft77_last_search_meta'] ?? null ) ) {
 			$meta = $GLOBALS['xft77_last_search_meta'];
+			$response->header( 'X-Bench-Count-Relation', (string) ( $meta['count_relation'] ?? 'unknown' ) );
 			$response->header( 'X-Bench-Engine', (string) ( $meta['engine'] ?? 'unknown' ) );
 			$response->header( 'X-Bench-Fallback', (string) ( $meta['fallback_reason'] ?? 'none' ) );
 		}
@@ -129,11 +130,13 @@ add_action(
 		}
 		if ( is_array( $GLOBALS['xft77_last_search_meta'] ?? null ) ) {
 			$meta = $GLOBALS['xft77_last_search_meta'];
+			header( 'X-Bench-Count-Relation: ' . (string) ( $meta['count_relation'] ?? 'unknown' ) );
 			header( 'X-Bench-Engine: ' . (string) ( $meta['engine'] ?? 'unknown' ) );
 			header( 'X-Bench-Fallback: ' . (string) ( $meta['fallback_reason'] ?? 'none' ) );
 		} elseif ( 'elasticpress' === get_option( 'xft77_bench_active_mode', '' ) ) {
 			global $wp_query;
 			$es_ok = ( $wp_query instanceof WP_Query && ! empty( $wp_query->elasticsearch_success ) );
+			header( 'X-Bench-Count-Relation: ' . ( $GLOBALS['xft77_ep_relation'] ?? 'unknown' ) );
 			header( 'X-Bench-Engine: ' . ( $es_ok ? 'elasticpress_es' : 'wordpress' ) );
 			header( 'X-Bench-Fallback: ' . ( $es_ok ? 'none' : 'ep_es_unavailable' ) );
 		}
@@ -164,17 +167,36 @@ add_action(
 	5
 );
 
-// Render ElasticPress facet widgets in storefront_sidebar (after main WP_Query populates ES aggregations).
-add_action(
-	'storefront_sidebar',
-	static function () {
-		if ( is_admin() || 'elasticpress' !== get_option( 'xft77_bench_active_mode', '' ) ) {
-			return;
+// Storefront owns sidebar-1. Observe the main ES response before EP flattens totals.
+// Only untimed control requests get the query and aggregations (never connection details).
+$ep_control = $_SERVER['HTTP_X_BENCH_EP_CONTROL'] ?? '';
+if ( 'any' === $ep_control ) {
+	// EP applies this hook to both taxonomy clauses and facet aggregations.
+	// Current and draft settings remain untouched.
+	add_filter( 'ep_facet_match_type', static fn() => 'any', 99 );
+}
+add_filter(
+	'ep_es_query_results',
+	static function ( $results, $response, $query, $args, $object ) use ( $ep_control ) {
+		if ( $object instanceof WP_Query && $object->is_main_query() ) {
+			$GLOBALS['xft77_ep_relation'] = $response['hits']['total']['relation'] ?? 'unknown';
+			if ( in_array( $ep_control, array( 'all', 'any' ), true ) ) {
+				$diagnostic = array(
+					'match_type'   => \ElasticPress\Features::factory()->get_registered_feature( 'facets' )->get_match_type(),
+					'es_query'     => $query,
+					'aggregations' => $response['aggregations'] ?? array(),
+				);
+				add_action(
+					'wp_footer',
+					static function () use ( $diagnostic ) {
+						echo '<script type="application/json" id="xft77-ep-control">' . wp_json_encode( $diagnostic, JSON_HEX_TAG ) . '</script>';
+					}
+				);
+			}
 		}
-		echo '<aside id="bench-filters" class="widget-area bench-filters" data-bench-mode="elasticpress">';
-		dynamic_sidebar( 'sidebar-1' );
-		echo '</aside>';
+		return $results;
 	},
+	99,
 	5
 );
 
@@ -188,9 +210,9 @@ add_action(
 		if ( 'elasticpress' !== get_option( 'xft77_bench_active_mode', '' ) ) {
 			return;
 		}
-		if ( function_exists( 'is_shop' ) && ( is_shop() || is_post_type_archive( 'product' ) || is_search() ) ) {
+		if ( function_exists( 'is_shop' ) && ( is_shop() || is_post_type_archive( 'product' ) || is_product_category() || is_search() ) ) {
 			$query->set( 'ep_integrate', true );
-			// Support clean stock/price query parameters on standard WC shop archive for ElasticPress comparison.
+			// S5 uses a parent _stock_status clause. This cannot correlate stock to a matching child.
 			if ( ! empty( $_GET['stock_status'] ) && 'instock' === $_GET['stock_status'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 				$mq   = (array) $query->get( 'meta_query' );
 				$mq[] = array(

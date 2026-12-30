@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "run_id": "",
   "environment_class": "local-validation-only",
   "recorded_at_utc": "",
@@ -12,12 +12,15 @@
     "cpu_cores": 0,
     "ram_total_mib": 0,
     "disk_type": "",
-    "es_heap_opts": "-Xms1g -Xmx1g",
-    "mariadb_buffer_pool": "512M",
-    "wp_fpm_max_children": 16,
-    "gateway_fpm_max_children": 8
+    "es_heap_opts": null,
+    "mariadb_buffer_pool": null,
+    "wp_fpm_max_children": null,
+    "gateway_fpm_max_children": null
   },
+  "effective_settings": {},
+  "harness_disclosures": [],
   "versions": {
+    "chrome_version": null,
     "wordpress": "",
     "woocommerce": "",
     "theme": "",

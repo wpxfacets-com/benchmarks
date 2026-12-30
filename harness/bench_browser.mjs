@@ -7,18 +7,18 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import os from 'node:os';
 
 function parseArgs(argv) {
   const out = { baseUrl: '', mode: '', out: '', samples: 10 };
   for (let i = 2; i < argv.length; i++) {
     if (argv[i] === '--base-url') out.baseUrl = argv[++i];
+    else if (argv[i] === '--ground-truth') out.truth = argv[++i];
     else if (argv[i] === '--mode') out.mode = argv[++i];
     else if (argv[i] === '--out') out.out = argv[++i];
     else if (argv[i] === '--samples') out.samples = parseInt(argv[++i], 10);
   }
-  if (!out.baseUrl || !out.mode || !out.out) {
-    console.error('Usage: bench_browser.mjs --base-url URL --mode MODE --out FILE [--samples N]');
+  if (!out.baseUrl || !out.mode || !out.out || !out.truth || !Number.isInteger(out.samples) || out.samples < 2) {
+    console.error('Usage: bench_browser.mjs --base-url URL --mode MODE --ground-truth FILE --out FILE [--samples N>=2]');
     process.exit(1);
   }
   return out;
@@ -81,7 +81,14 @@ class CDPClient {
   send(method, params = {}) {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        this.pending.delete(id);
+        reject(new Error(`CDP timeout: ${method}`));
+      }, 20000);
+      this.pending.set(id, {
+        resolve: value => { clearTimeout(timer); resolve(value); },
+        reject: err => { clearTimeout(timer); reject(err); },
+      });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
@@ -98,7 +105,7 @@ class CDPClient {
       returnByValue: true,
     });
     if (res.exceptionDetails) {
-      throw new Error(res.exceptionDetails.text || 'JS evaluation failed');
+      throw new Error(res.exceptionDetails.exception?.description || res.exceptionDetails.text);
     }
     return res.result?.value;
   }
@@ -114,12 +121,90 @@ async function navigateAndWait(cdp, url) {
   cdp.on('Page.loadEventFired', () => loadResolve && loadResolve());
   const t0 = performance.now();
   await cdp.send('Page.navigate', { url });
-  await Promise.race([loaded, new Promise((_, rej) => setTimeout(() => rej(new Error('Load timeout')), 30000))]);
+  let timer;
+  try {
+    await Promise.race([loaded, new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Load timeout')), 30000);
+    })]);
+  } finally {
+    clearTimeout(timer);
+  }
   return performance.now() - t0;
+}
+
+// Evaluated inside the page. Reselect after every AJAX replacement or navigation.
+function storefront(mode, locate) {
+  const visible = el => el?.checkVisibility({ visibilityProperty: true, opacityProperty: true })
+    && el.getClientRects().length > 0;
+  let control, active;
+  if (mode === 'elasticpress') {
+    const term = document.querySelector('#secondary #ep-facet-2 [data-term-slug="footwear"]');
+    control = term?.querySelector('a[href]');
+    active = term?.classList.contains('selected');
+  } else if (mode === 'facetwp') {
+    control = document.querySelector('#bench-filters [data-facet-slug="product_cat"] .facetwp-checkbox[data-value="footwear"]');
+    active = control?.classList.contains('checked');
+  } else {
+    const input = document.querySelector('#bench-filters .facet-product_cat input[type="checkbox"][value="footwear"]');
+    control = input?.closest('label');
+    active = input?.checked;
+  }
+  if (!visible(control)) return null;
+  const label = control.querySelector('.facet-label') || control;
+  if (!/^Footwear(?:\s*\(.*\))?$/i.test(label.textContent.trim())) return null;
+  const cards = [...document.querySelectorAll('main ul.products > li.product')].filter(visible);
+  if (!cards.length) return null;
+  const ids = cards.map(card => Number(card.className.match(/\bpost-(\d+)\b/)?.[1]));
+  const state = { active, ids, url: location.href };
+  if (locate) {
+    control.scrollIntoView({ block: 'center', behavior: 'instant' });
+    const rect = control.getBoundingClientRect();
+    state.x = rect.left + rect.width / 2;
+    state.y = rect.top + rect.height / 2;
+    if (!control.contains(document.elementFromPoint(state.x, state.y))) return null;
+  }
+  return state;
+}
+
+function validGrid(state, selected, catalog, footwear) {
+  if (!state || state.active !== selected) return false;
+  const ids = state.ids;
+  const expected = selected ? footwear : catalog;
+  return ids.length === Math.min(12, expected.size) && new Set(ids).size === ids.length
+    && ids.every(id => expected.has(id)) && (selected || ids.some(id => !footwear.has(id)));
+}
+
+async function waitForGrid(cdp, mode, selected, catalog, footwear, before = null) {
+  const read = `(${storefront.toString()})(${JSON.stringify(mode)}, ${!before})`;
+  const deadline = performance.now() + 20000;
+  while (performance.now() < deadline) {
+    try {
+      const state = await cdp.eval(read);
+      if (validGrid(state, selected, catalog, footwear)) {
+        if (!before) return state;
+        if (state.ids.some((id, i) => id !== before.ids[i])) {
+          // Cross a paint boundary and verify again, including on a new document.
+          const painted = await cdp.eval(`new Promise(resolve => requestAnimationFrame(() =>
+            requestAnimationFrame(() => resolve(${read}))))`);
+          if (validGrid(painted, selected, catalog, footwear)
+              && painted.ids.every((id, i) => id === state.ids[i])) return painted;
+        }
+      }
+    } catch (err) {
+      // A native link can replace the execution context between polls.
+      if (!/context.*destroyed|cannot find context|navigated|inspected target/i.test(err.message)) throw err;
+    }
+    await new Promise(resolve => setTimeout(resolve, 10));
+  }
+  throw new Error(`No verified ${selected ? 'Footwear' : 'Shop'} grid for ${mode}`);
 }
 
 async function main() {
   const args = parseArgs(process.argv);
+  const truth = JSON.parse(fs.readFileSync(args.truth, 'utf8')).scenarios;
+  const catalog = new Set(truth.S1_shop_initial.strict_ids);
+  const footwear = new Set(truth.S2_single_facet.strict_ids);
+  if (!footwear.size || !catalog.size) throw new Error('Missing complete catalog IDs');
   const chromeBin = process.env.CHROME_BIN || '/usr/bin/google-chrome';
   const port = 19222 + Math.floor(Math.random() * 500);
   const tmpRoot = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '.tmp');
@@ -148,8 +233,10 @@ async function main() {
     viewport: '1440x900',
     initial_load_ms: [],
     interaction_ms: [],
-    interaction_method: '',
-    notes: [],
+    interaction_method: 'Footwear sidebar mouse click to verified painted grid',
+    interactions: [],
+    apply_ms: [],
+    reset_ms: [],
   };
 
   try {
@@ -158,6 +245,8 @@ async function main() {
     await cdp.connect();
     await cdp.send('Page.enable');
     await cdp.send('Runtime.enable');
+    await cdp.send('Network.enable');
+    report.chrome_version = (await cdp.send('Browser.getVersion')).product;
 
     // Measure 5 warm initial shop page loads.
     for (let i = 0; i < 6; i++) {
@@ -165,59 +254,30 @@ async function main() {
       if (i > 0) report.initial_load_ms.push(Number(ms.toFixed(2)));
     }
 
-    // Wait briefly for Vue / FacetWP hydration.
-    await new Promise((r) => setTimeout(r, 800));
-
-    if (args.mode === 'xfacets-local' || args.mode === 'xfacets-managed' || args.mode === 'facetwp') {
-      report.interaction_method = 'ajax_dom_mutation';
-      for (let i = 0; i < args.samples; i++) {
-        const result = await cdp.eval(`
-          (async () => {
-            const listSel = 'ul.products';
-            const list = document.querySelector(listSel);
-            if (!list) return { error: 'Missing ul.products' };
-            const before = list.innerHTML;
-            const target = document.querySelector(
-              'aside#bench-filters input[type="checkbox"], aside#bench-filters .facetwp-checkbox'
-            );
-            if (!target) return { error: 'No clickable facet checkbox found' };
-            const t0 = performance.now();
-            return await new Promise((resolve) => {
-              const timer = setTimeout(() => {
-                obs.disconnect();
-                resolve({ error: 'Timeout waiting for DOM product grid update', ms: performance.now() - t0 });
-              }, 15000);
-              const obs = new MutationObserver(() => {
-                const nowList = document.querySelector(listSel);
-                if (nowList && nowList.innerHTML !== before) {
-                  clearTimeout(timer);
-                  obs.disconnect();
-                  requestAnimationFrame(() => resolve({ ms: performance.now() - t0 }));
-                }
-              });
-              obs.observe(document.body, { childList: true, subtree: true });
-              target.click();
-            });
-          })()
-        `);
-        if (result && typeof result.ms === 'number' && !result.error) {
-          report.interaction_ms.push(Number(result.ms.toFixed(2)));
-        } else {
-          report.notes.push(`Sample ${i + 1}: ${result?.error || 'unknown error'}`);
-        }
-        await new Promise((r) => setTimeout(r, 150));
+    let requests = [];
+    cdp.on('Network.requestWillBeSent', ({ request, type }) => {
+      const url = new URL(request.url);
+      if (url.origin !== new URL(args.baseUrl).origin) return;
+      const refresh = request.postData?.includes('facetwp_refresh');
+      if (type === 'Document' || refresh || url.pathname.endsWith('/xfacets/v1/search/products')) {
+        requests.push({ method: request.method, url: request.url, body: refresh ? request.postData : undefined });
       }
-    } else {
-      // ElasticPress standard facet widgets trigger full page navigation.
-      report.interaction_method = 'full_page_navigation';
-      const urls = [
-        `${args.baseUrl.replace(/\/$/, '')}/?post_type=product&ep_filter_product_cat=footwear`,
-        `${args.baseUrl.replace(/\/$/, '')}/`,
-      ];
-      for (let i = 0; i < args.samples; i++) {
-        const ms = await navigateAndWait(cdp, urls[i % urls.length]);
-        report.interaction_ms.push(Number(ms.toFixed(2)));
-      }
+    });
+    for (let i = 0; i < args.samples; i++) {
+      const apply = i % 2 === 0;
+      const before = await waitForGrid(cdp, args.mode, !apply, catalog, footwear);
+      const point = { x: before.x, y: before.y, button: 'left', clickCount: 1 };
+      requests = [];
+      const start = performance.now();
+      await cdp.send('Input.dispatchMouseEvent', { ...point, type: 'mousePressed' });
+      await cdp.send('Input.dispatchMouseEvent', { ...point, type: 'mouseReleased' });
+      const after = await waitForGrid(cdp, args.mode, apply, catalog, footwear, before);
+      const ms = Number((performance.now() - start).toFixed(2));
+      const action = apply ? 'apply' : 'reset';
+      report.interactions.push({ action, ms, ...after, requests });
+      report[action + '_ms'].push(ms);
+      report.interaction_ms.push(ms);
+      await new Promise(resolve => setTimeout(resolve, 150));
     }
 
     cdp.close();
@@ -239,6 +299,10 @@ async function main() {
   report.summary = {
     initial_load_p50_ms: percentile(report.initial_load_ms, 50),
     initial_load_p95_ms: percentile(report.initial_load_ms, 95),
+    apply_p50_ms: percentile(report.apply_ms, 50),
+    apply_p95_ms: percentile(report.apply_ms, 95),
+    reset_p50_ms: percentile(report.reset_ms, 50),
+    reset_p95_ms: percentile(report.reset_ms, 95),
     interaction_samples: report.interaction_ms.length,
     interaction_p50_ms: percentile(report.interaction_ms, 50),
     interaction_p95_ms: percentile(report.interaction_ms, 95),

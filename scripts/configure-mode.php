@@ -26,6 +26,8 @@ if ( ! in_array( $mode, $valid_modes, true ) ) {
 
 update_option( 'xft77_bench_active_mode', $mode, true );
 // Ensure WooCommerce's "Coming Soon" storefront gate is disabled on every restored snapshot.
+update_option( 'woocommerce_hide_out_of_stock_items', 'no' );
+update_option( 'woocommerce_default_catalog_orderby', 'date' );
 update_option( 'woocommerce_coming_soon', 'no', true );
 update_option( 'woocommerce_store_pages_only', 'no', true );
 
@@ -229,7 +231,7 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 			: 0.0;
 		$report['notes'][] = 'CLI batch size 300 (native XFacets_Indexer_Controller::DEFAULT_BATCH_SIZE); gateway transport chunks writes at 50 products/request and indexes nested product variations.';
 
-		// Measure incremental update of 100 products (ERP import simulation).
+		// Measure incremental reindex of 100 unchanged products.
 		$ti0     = microtime( true );
 		$indexer = XFacets_Indexer_Controller::instance();
 		$indexer->sync_incremental_items( $sample_100_ids );
@@ -249,6 +251,21 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 		WP_CLI::error( 'FacetWP plugin is not active.' );
 	}
 
+	// Woo's price indexer writes min/max into value/display_value itself.
+	// Slider delegates to number_range, which requires source_other to enable intersect.
+	$price = array(
+		'name'         => 'price',
+		'label'        => 'Price',
+		'type'         => 'slider',
+		'source'       => 'woo/price',
+		'source_other' => 'woo/price',
+		'compare_type' => 'intersect',
+		'prefix'       => '€',
+		'suffix'       => '',
+		'reset_text'   => 'Reset',
+		'format'       => '0,0',
+		'step'         => '1',
+	);
 	$fwp_settings = array(
 		'facets'    => array(
 			array( 'name' => 'search', 'label' => 'Search', 'type' => 'search', 'search_engine' => '', 'placeholder' => 'Search products...' ),
@@ -256,7 +273,7 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 			array( 'name' => 'product_brand', 'label' => 'Brand', 'type' => 'checkboxes', 'source' => 'tax/product_brand', 'operator' => 'or', 'orderby' => 'count', 'count' => '500', 'hierarchical' => 'no', 'show_expanded' => 'no', 'ghosts' => 'no', 'preserve_ghosts' => 'no', 'soft_limit' => '10' ),
 			array( 'name' => 'color', 'label' => 'Color', 'type' => 'checkboxes', 'source' => 'tax/pa_color', 'operator' => 'or', 'orderby' => 'count', 'count' => '50', 'hierarchical' => 'no', 'show_expanded' => 'no', 'ghosts' => 'no', 'preserve_ghosts' => 'no', 'soft_limit' => '10' ),
 			array( 'name' => 'size', 'label' => 'Size', 'type' => 'checkboxes', 'source' => 'tax/pa_size', 'operator' => 'or', 'orderby' => 'count', 'count' => '50', 'hierarchical' => 'no', 'show_expanded' => 'no', 'ghosts' => 'no', 'preserve_ghosts' => 'no', 'soft_limit' => '10' ),
-			array( 'name' => 'price', 'label' => 'Price', 'type' => 'slider', 'source' => 'woo/price', 'compare_type' => '', 'prefix' => '€', 'suffix' => '', 'reset_text' => 'Reset', 'format' => '0,0', 'step' => '1' ),
+			$price,
 			array( 'name' => 'stock', 'label' => 'In stock', 'type' => 'checkboxes', 'source' => 'woo/stock_status', 'operator' => 'or', 'orderby' => 'count', 'count' => '10', 'hierarchical' => 'no', 'show_expanded' => 'no', 'ghosts' => 'no', 'preserve_ghosts' => 'no', 'soft_limit' => '5' ),
 		),
 		'templates' => array(),
@@ -267,6 +284,7 @@ if ( in_array( $mode, array( 'xfacets-local', 'xfacets-managed' ), true ) ) {
 			'load_jquery'          => 'no',
 			'debug_mode'           => 'off',
 			'wc_enable_variations' => 'yes',
+			'wc_index_all'         => 'yes',
 		),
 	);
 	update_option( 'facetwp_settings', wp_json_encode( $fwp_settings ), false );
@@ -296,13 +314,21 @@ foreach ($post_ids as $i => $pid) {
 update_option('facetwp_last_indexed', time(), 'no');
 $indexer->manage_temp_table('replace');
 $indexer->manage_temp_table('delete');
+echo wp_json_encode([
+    'peak_php_memory_bytes' => memory_get_peak_usage(true),
+    'facetwp_wc_index_all' => FWP()->helper->get_setting('wc_index_all'),
+    'facetwp_wc_enable_variations' => FWP()->helper->get_setting('wc_enable_variations'),
+    'facetwp_price_slider' => FWP()->helper->get_facet_by_name('price'),
+]);
 PHP;
 	$fwp_script = '/tmp/xft77-fwp-index.php';
 	file_put_contents( $fwp_script, "<?php\n" . $fwp_index_code . "\n" );
 	$t0 = microtime( true );
-	WP_CLI::runcommand( "eval-file {$fwp_script}", array( 'launch' => true, 'exit_error' => true ) );
+	$metrics = WP_CLI::runcommand( "eval-file {$fwp_script}", array( 'launch' => true, 'exit_error' => true, 'return' => true ) );
 	$t1 = microtime( true );
 	@unlink( $fwp_script );
+	$report += json_decode( trim( $metrics ), true, 512, JSON_THROW_ON_ERROR );
+	$report['notes'][] = 'Full index subprocess peak includes PHP allocator overhead. Object cache and cycles flushed every 1,000 posts. Price ranges intersect inclusively.';
 
 	$report['full_index_seconds']  = round( $t1 - $t0, 3 );
 	$report['products_per_minute'] = $report['full_index_seconds'] > 0
@@ -342,13 +368,19 @@ PHP;
 	$ep_features = array(
 		'search'            => array( 'active' => true ),
 		'woocommerce'       => array( 'active' => true ),
-		'facets'            => array( 'active' => true, 'match_type' => 'any' ),
+		'facets'            => array( 'active' => true, 'match_type' => 'all' ),
 		'autosuggest'       => array( 'active' => false ),
 		'protected_content' => array( 'active' => false ),
 	);
-	update_option( 'ep_feature_settings', $ep_features );
+	// Saving current through the API also replaces the draft applied by --setup.
+	$features = \ElasticPress\Features::factory();
+	foreach ( $ep_features as $slug => $settings ) {
+		if ( false === $features->update_feature( $slug, $settings ) ) {
+			WP_CLI::error( "Cannot configure ElasticPress feature {$slug}" );
+		}
+	}
 
-	// Register ElasticPress facet widgets cleanly in Storefront's sidebar-1 (displayCount=true).
+	// Storefront renders sidebar-1 once via storefront_get_sidebar at priority 10.
 	$widget_facets = array(
 		2 => array( 'title' => 'Category', 'facet' => 'product_cat', 'orderby' => 'count', 'order' => 'desc', 'displayCount' => true ),
 		3 => array( 'title' => 'Brand', 'facet' => 'product_brand', 'orderby' => 'count', 'order' => 'desc', 'displayCount' => true ),

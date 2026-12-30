@@ -18,12 +18,23 @@ class QueryOutcome:
     elapsed_ms: float
     response_bytes: int
     total_count: int | None = None
+    count_relation: str = "unknown"
+    widget_counts: dict[str, int] = field(default_factory=dict)
+    ep_control: dict[str, Any] = field(default_factory=dict)
     parent_ids: list[int] = field(default_factory=list)
     brand_counts: dict[str, int] = field(default_factory=dict)
     engine: str = ""
     fallback_reason: str = "none"
     transport_kind: str = ""
     error: str = ""
+
+    def successful(self, mode: str) -> bool:
+        # Core intentionally selects SQL and reports filter_mode in telemetry.
+        local_sql = mode == "xfacets-local" and self.fallback_reason == "filter_mode"
+        return (
+            self.status_code == 200 and not self.error
+            and (self.fallback_reason in ("", "none") or local_sql)
+        )
 
 
 _RE_POST_ID = re.compile(r'\bpost-(\d+)\b')
@@ -44,7 +55,7 @@ _RE_EP_FACET = re.compile(
 
 
 def parse_wc_product_ids(html: str) -> list[int]:
-    """Extract ordered unique WooCommerce parent product IDs rendered in a product grid."""
+    """Preserve duplicate cards so the membership gate can reject them."""
     ids: list[int] = []
     seen: set[int] = set()
     # Prefer <li class="... product ... post-123 ..."> matches inside product list.
@@ -52,10 +63,7 @@ def parse_wc_product_ids(html: str) -> list[int]:
         tag = m.group(0)
         pm = _RE_POST_ID.search(tag)
         if pm:
-            pid = int(pm.group(1))
-            if pid not in seen:
-                seen.add(pid)
-                ids.append(pid)
+            ids.append(int(pm.group(1)))
     if not ids:
         for m in _RE_DATA_PID.finditer(html):
             pid = int(m.group(1))
@@ -101,7 +109,7 @@ def _xfacets_query_params(scenario: dict[str, Any]) -> dict[str, str]:
     if orderby == "price":
         params["f_sort"] = "price-asc"
     elif orderby == "date":
-        params["f_sort"] = "date-desc"
+        params["f_sort"] = "published-desc"  # date-desc is rejected by the public allowlist.
     page = int(scenario.get("page") or 1)
     if page > 1:
         params["f_page"] = str(page)
@@ -144,8 +152,10 @@ def _facetwp_payload(scenario: dict[str, Any]) -> dict[str, Any]:
     url_vars: dict[str, Any] = {}
     get_params: dict[str, str] = {}
     orderby = str(scenario.get("orderby") or "date")
-    if orderby == "price":
-        get_params["orderby"] = "price"
+    if orderby in ("price", "date"):
+        get_params["orderby"] = orderby
+    page = int(scenario.get("page") or 1)
+    soft = page > 1 or scenario.get("id") == "S6_sort_paginate" or scenario.get("sort_only", False)
     return {
         "action": "facetwp_refresh",
         "data": {
@@ -162,10 +172,10 @@ def _facetwp_payload(scenario: dict[str, Any]) -> dict[str, Any]:
                 "pager": True,
                 "sort": "default",
             },
-            "soft_refresh": 0,
-            "is_bfcache": 1,
+            "soft_refresh": int(soft),
+            "is_bfcache": 0,
             "first_load": 0,
-            "paged": int(scenario.get("page") or 1),
+            "paged": page,
         },
     }
 
@@ -207,6 +217,7 @@ def execute_scenario(
     scenario: dict[str, Any],
     surface: str = "interactive",
     timeout: float = 60.0,
+    ep_control: str = "",
 ) -> QueryOutcome:
     """Execute one benchmark scenario against the live WordPress instance."""
     base = base_url.rstrip("/")
@@ -237,9 +248,10 @@ def execute_scenario(
                     elapsed_ms=elapsed_ms,
                     response_bytes=len(resp.content),
                     total_count=int(data["count"]) if data.get("count") is not None else None,
+                    count_relation=data.get("count_relation") or resp.headers.get("X-Bench-Count-Relation", "unknown"),
                     parent_ids=parse_wc_product_ids(html),
                     brand_counts=_extract_xfacets_brand_counts(data.get("facets")),
-                    engine=engine or ("managed" if mode == "xfacets-managed" else "wordpress"),
+                    engine=engine or "unknown",
                     fallback_reason=fallback,
                     transport_kind="rest_json",
                 )
@@ -253,7 +265,8 @@ def execute_scenario(
                     response_bytes=len(resp.content),
                     total_count=parse_wc_total(html),
                     parent_ids=parse_wc_product_ids(html),
-                    engine=resp.headers.get("X-Bench-Engine", ""),
+                    count_relation=resp.headers.get("X-Bench-Count-Relation", "unknown"),
+                    engine=resp.headers.get("X-Bench-Engine", "unknown"),
                     fallback_reason=resp.headers.get("X-Bench-Fallback", "none"),
                     transport_kind="ssr_html",
                 )
@@ -294,15 +307,14 @@ def execute_scenario(
                     transport_kind="ajax_json",
                 )
             else:
-                params: dict[str, str] = {}
-                filters = scenario.get("filters") or {}
-                for k in ("product_cat", "product_brand", "color", "size", "stock"):
-                    if filters.get(k):
-                        params[f"fwp_{k}"] = ",".join(filters[k])
-                if filters.get("price"):
-                    params["fwp_price"] = "%2C".join(str(x) for x in filters["price"])
-                if scenario.get("search"):
-                    params["fwp_search"] = str(scenario["search"])
+                # Prefix is configured as fwp_. Let requests encode commas once.
+                payload = _facetwp_payload(scenario)["data"]
+                params = dict(payload["http_params"]["get"])
+                for key, values in payload["facets"].items():
+                    if values:
+                        params[f"fwp_{key}"] = values if isinstance(values, str) else ",".join(values)
+                if payload["paged"] > 1:
+                    params["fwp_paged"] = str(payload["paged"])
                 resp = session.get(f"{base}/", params=params, timeout=timeout)
                 elapsed_ms = (time.perf_counter() - t0) * 1000.0
                 return QueryOutcome(
@@ -317,10 +329,20 @@ def execute_scenario(
 
         if mode == "elasticpress":
             params = _elasticpress_query_params(scenario)
-            qs = urllib.parse.urlencode(params)
-            resp = session.get(f"{base}/?{qs}", timeout=timeout)
+            if scenario.get("category_archive"):
+                params["product_cat"] = params.pop("ep_filter_product_cat")
+            headers = {"X-Bench-EP-Control": ep_control} if ep_control else {}
+            resp = session.get(f"{base}/", params=params, headers=headers, timeout=timeout)
             elapsed_ms = (time.perf_counter() - t0) * 1000.0
             html = resp.text
+            diagnostic = None
+            if ep_control:
+                diagnostic = re.search(r'<script type="application/json" id="xft77-ep-control">(.*?)</script>', html, re.S)
+            widgets = {}
+            if scenario.get("id") == "S1_shop_initial":
+                for number in range(2, 6):
+                    widget = f"ep-facet-{number}"
+                    widgets[widget] = len(re.findall(rf"""<[^>]+\sid=["']{widget}["']""", html, re.I))
             brand_counts = {
                 urllib.parse.unquote(m.group(1)): int(m.group(2))
                 for m in _RE_EP_FACET.finditer(html)
@@ -332,7 +354,10 @@ def execute_scenario(
                 total_count=parse_wc_total(html),
                 parent_ids=parse_wc_product_ids(html),
                 brand_counts=brand_counts,
-                engine=resp.headers.get("X-Bench-Engine", "elasticpress_es"),
+                widget_counts=widgets,
+                ep_control=json.loads(diagnostic.group(1)) if diagnostic else {},
+                count_relation=resp.headers.get("X-Bench-Count-Relation", "unknown"),
+                engine=resp.headers.get("X-Bench-Engine", "unknown"),
                 fallback_reason=resp.headers.get("X-Bench-Fallback", "none"),
                 transport_kind="ssr_html",
             )

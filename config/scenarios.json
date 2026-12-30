@@ -92,9 +92,14 @@
       "assert": "non_empty_valid_intersection_and_consistent_counts"
     },
     {
-      "id": "C5_es_outage_fallback",
+      "id": "C5a_es_stopped",
       "scenario_id": "S2_single_facet",
-      "assert": "observe_behavior_when_elasticsearch_unavailable"
+      "assert": "observe_footwear_when_elasticsearch_stopped"
+    },
+    {
+      "id": "C5b_es_paused",
+      "scenario_id": "S2_single_facet",
+      "assert": "observe_footwear_when_elasticsearch_paused"
     }
   ]
 }

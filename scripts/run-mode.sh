@@ -20,6 +20,11 @@ OUT_DIR="$ROOT_DIR/results/${RUN_TAG}/${PROFILE}/${MODE}"
 # shellcheck disable=SC1091
 source "$TMP_DIR/bench.env"
 
+if ! python3 -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("schema_version") != 2)' "$GT_FILE"; then
+  echo "ERROR: Rebuild full ground truth with ./scripts/build-catalog.sh $PROFILE first." >&2
+  exit 1
+fi
+
 if [[ ! -f "$SNAP_FILE" ]]; then
   echo "ERROR: Missing clean SQL snapshot $SNAP_FILE. Run ./scripts/build-catalog.sh $PROFILE first." >&2
   exit 1
@@ -95,6 +100,7 @@ sleep 2
 BASE_URL="http://127.0.0.1:${BENCH_HTTP_PORT:-18080}"
 
 echo "==> 6. Recording runtime hardware & version manifest"
+docker cp "$ROOT_DIR/scripts/runtime-settings.php" xft77-bench-wordpress:/tmp/runtime-settings.php
 python3 "$ROOT_DIR/harness/collect_manifest.py" \
   --mode "$MODE" \
   --profile "$PROFILE" \
@@ -122,6 +128,7 @@ python3 "$ROOT_DIR/harness/bench_http.py" \
   --base-url "$BASE_URL" \
   --mode "$MODE" \
   --scenarios "$ROOT_DIR/config/scenarios.json" \
+  --ground-truth "$GT_FILE" \
   --out-dir "$OUT_DIR" \
   --cold-reset-cmd "$ROOT_DIR/scripts/wait-cold-reset.sh" \
   "${SAMPLE_ARGS[@]}"
@@ -131,30 +138,53 @@ if [[ "${SKIP_BROWSER:-0}" != "1" ]]; then
   node "$ROOT_DIR/harness/bench_browser.mjs" \
     --base-url "$BASE_URL" \
     --mode "$MODE" \
+    --ground-truth "$GT_FILE" \
     --out "$OUT_DIR/browser.json"
 fi
 
 if [[ "$MODE" == "xfacets-managed" || "$MODE" == "elasticpress" ]]; then
-  echo "==> 10. Running C5 Elasticsearch outage/fallback observation"
-  if [[ "$MODE" == "xfacets-managed" ]]; then
-    # Stop es-gateway while keeping elasticsearch container DNS alive so Nginx returns immediate 502.
-    docker stop xft77-bench-es-gateway >/dev/null 2>&1 || true
-  else
-    docker pause xft77-bench-es >/dev/null 2>&1 || true
-  fi
-  sleep 1
-  python3 "$ROOT_DIR/harness/correctness.py" \
-    --base-url "$BASE_URL" \
-    --mode "$MODE" \
-    --scenarios "$ROOT_DIR/config/scenarios.json" \
-    --ground-truth "$GT_FILE" \
-    --outage-check-out "$OUT_DIR/outage-c5.json" || true
-  if [[ "$MODE" == "xfacets-managed" ]]; then
-    docker start xft77-bench-es-gateway >/dev/null
-  else
-    docker unpause xft77-bench-es >/dev/null
-  fi
-  sleep 2
+  echo "==> 10. Running matched Elasticsearch outages"
+  # Arm cleanup before injection so an interrupt during docker stop/pause is safe.
+  recover_es() {
+    case "$outage" in
+      C5a_es_stopped)
+        docker start xft77-bench-es >/dev/null
+        "$ROOT_DIR/scripts/wait-cold-reset.sh" --recover-es
+        ;;
+      C5b_es_paused)
+        docker unpause xft77-bench-es >/dev/null
+        ;;
+    esac
+    outage=""
+  }
+
+  outage=""
+  trap recover_es EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
+  trap 'exit 129' HUP
+  for outage in C5a_es_stopped C5b_es_paused; do
+    if [[ "$outage" == C5a_es_stopped ]]; then
+      docker stop xft77-bench-es >/dev/null
+    else
+      docker pause xft77-bench-es >/dev/null
+    fi
+    sleep 1
+    timeout --kill-after=5s 55s python3 "$ROOT_DIR/harness/correctness.py" \
+      --base-url "$BASE_URL" \
+      --mode "$MODE" \
+      --scenarios "$ROOT_DIR/config/scenarios.json" \
+      --ground-truth "$GT_FILE" \
+      --outage-check "$outage" \
+      --outage-check-out "$OUT_DIR/outage-c5.json"
+    recover_es
+  done
+  trap - EXIT INT TERM HUP
 fi
+
+echo "==> 11. Measuring repeated price and stock changes after storefront tests"
+docker cp "$ROOT_DIR/scripts/measure-updates.php" xft77-bench-wordpress:/tmp/measure-updates.php
+wp_exec eval-file /tmp/measure-updates.php "/srv/bench-artifacts/indexing-${MODE}-${PROFILE}.json"
+cp -f "$TMP_DIR/artifacts/indexing-${MODE}-${PROFILE}.json" "$OUT_DIR/indexing.json"
 
 echo "==> Run complete! Artifacts written to: $OUT_DIR"

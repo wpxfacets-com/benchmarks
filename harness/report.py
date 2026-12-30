@@ -53,10 +53,10 @@ def format_latency_cell(st: dict[str, Any] | None) -> str:
     error_count = int(st.get("error_count") or 0)
     if samples > 0 and ok_samples == 0:
         return format_error_label(st)
-    base = f"{st['p50_ms']} / {st['p95_ms']} ms"
-    if error_count > 0:
-        err_pct = round(float(st.get("error_rate") or 0.0) * 100.0)
-        return f"{base} ({err_pct}% err)"
+    base = f"{st['p50_ms']} / {st['p95_ms']} / {st.get('p99_ms', '-')} ms"
+    base += f" ({error_count} err, {st.get('fallback_count', 0)} fb)"
+    if not st.get("comparison_pass"):
+        base += " · diagnostic"
     return base
 
 
@@ -81,7 +81,7 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
     for sid, _ in scenarios:
         for m in modes:
             st = ((mode_data[m].get("http") or {}).get("warm_interactive") or {}).get(sid, {})
-            if int(st.get("ok_samples") or 0) == 0:
+            if not st.get("comparison_pass") or int(st.get("ok_samples") or 0) == 0:
                 continue
             val = float(st.get("p95_ms") or 0.0)
             if val > max_val:
@@ -92,30 +92,18 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
         bars = []
         for m in modes:
             st = ((mode_data[m].get("http") or {}).get("warm_interactive") or {}).get(sid, {})
-            samples = int(st.get("samples") or 0)
-            ok_samples = int(st.get("ok_samples") or 0)
-            if samples > 0 and ok_samples == 0:
-                err_txt = format_error_label(st)
-                bars.append(
-                    f'<div class="bar-row">'
-                    f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
-                    f'<div class="bar-track"><div class="bar-fill bar-err" style="width:100%"></div></div>'
-                    f'<span class="bar-val bar-val-err">{html.escape(err_txt)}</span>'
-                    f'</div>'
-                )
-            else:
-                val = float(st.get("p95_ms") or 0.0)
-                pct = max(2.0, (val / max_val) * 100.0)
-                err_suffix = ""
-                if int(st.get("error_count") or 0) > 0:
-                    err_suffix = f" ({round(float(st.get('error_rate') or 0.0) * 100.0)}% err)"
-                bars.append(
-                    f'<div class="bar-row">'
-                    f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
-                    f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%;background:{colors.get(m, "#334155")}"></div></div>'
-                    f'<span class="bar-val">{val:.1f} ms{html.escape(err_suffix)}</span>'
-                    f'</div>'
-                )
+            if not st.get("comparison_pass"):
+                continue
+            val = float(st["p95_ms"])
+            pct = max(2.0, (val / max_val) * 100.0)
+            bars.append(
+                f'<div class="bar-row">'
+                f'<span class="bar-mode">{html.escape(MODE_LABELS.get(m, m))}</span>'
+                f'<div class="bar-track"><div class="bar-fill" style="width:{pct:.1f}%;background:{colors[m]}"></div></div>'
+                f'<span class="bar-val">{val:.1f} ms</span></div>'
+            )
+        if not bars:
+            continue
         rows_html.append(f'<div class="scenario"><h3>{html.escape(label)}</h3>{"".join(bars)}</div>')
 
     legend = "".join(
@@ -140,9 +128,7 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
   .bar-mode {{ color: #334155; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }}
   .bar-track {{ height: 16px; background: #f1f5f9; border-radius: 3px; overflow: hidden; }}
   .bar-fill {{ height: 100%; border-radius: 3px; }}
-  .bar-err {{ background: repeating-linear-gradient(45deg, #fecaca, #fecaca 6px, #fee2e2 6px, #fee2e2 12px); }}
   .bar-val {{ text-align: right; font-variant-numeric: tabular-nums; font-weight: 600; color: #0f172a; }}
-  .bar-val-err {{ color: #b91c1c; }}
   .meta {{ margin-top: 16px; font-size: 11.5px; color: #64748b; }}
 </style>
 </head>
@@ -150,11 +136,15 @@ def render_p95_chart_html(profile: str, run_tag: str, mode_data: dict[str, dict[
 <div class="fig" id="figure-root">
   <div class="legend">{legend}</div>
   {"".join(rows_html)}
-  <div class="meta">Warm interactive p95 response time (ms, lower is better) · Profile: {html.escape(profile)} · Run: {html.escape(run_tag)}</div>
+  <div class="meta">Warm interactive p95 (ms) · Passing comparisons only · Profile: {html.escape(profile)} · Run: {html.escape(run_tag)}</div>
 </div>
 </body>
 </html>
 """
+
+
+def verdict(value: bool | None) -> str:
+    return {True: "pass", False: "fail", None: "-"}[value]
 
 
 def main() -> None:
@@ -184,6 +174,10 @@ def main() -> None:
             }
         if not mode_data:
             continue
+        # A failed rerun may leave old timing artifacts in an existing directory.
+        for data in mode_data.values():
+            if (data["correctness"] or {}).get("timing_gate_pass") is False:
+                data["http"] = data["browser"] = data["outage"] = None
 
         lines.append(f"## Profile: `{profile}`")
         lines.append("")
@@ -191,36 +185,84 @@ def main() -> None:
         # Indexing & storage table
         lines.append("### Indexing & Storage Footprint")
         lines.append("")
-        lines.append("| Mode | Full Index (s) | Products/min | Incremental 100 (s) | Indexed Docs/Rows | Storage |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+        lines.append("| Mode | Full Index (s) | Products/min | Reindex 100 unchanged (s) | Indexed Docs/Rows | Index storage | Full index PHP peak |")
+        lines.append("| --- | ---: | ---: | ---: | ---: | ---: | ---: |")
         for mode, d in mode_data.items():
             idx = d.get("indexing") or {}
+            peak = format_bytes(idx["peak_php_memory_bytes"]) if idx.get("peak_php_memory_bytes") else "-"
             storage = format_bytes(int(idx.get("es_index_bytes") or 0) + int(idx.get("mysql_index_bytes") or 0))
             lines.append(
                 f"| **{MODE_LABELS.get(mode, mode)}** | {idx.get('full_index_seconds', '-')} | "
                 f"{idx.get('products_per_minute', '-')} | {idx.get('incremental_100_seconds', '-')} | "
-                f"{idx.get('indexed_documents', '-')} | {storage} |"
+                f"{idx.get('indexed_documents', '-')} | {storage} | {peak} |"
             )
         lines.append("")
 
-        # Correctness table
-        lines.append("### Correctness Gate (before timing)")
-        lines.append("")
-        lines.append("| Mode | All HTTP 200 | S5 Strict Variation Stock | S5 Parent-Only Match | C5 Outage Fallback |")
-        lines.append("| --- | --- | --- | --- | --- |")
+        lines.extend(["### Repeated price and stock changes on 100 simple products", "",
+                      "Save times include plugin hooks. Explicit reindex time includes CLI launch for ElasticPress.", "",
+                      "| Mode | WooCommerce saves by round (s) | Explicit reindex by round (s) |",
+                      "| --- | ---: | ---: |"])
         for mode, d in mode_data.items():
-            cor = d.get("correctness") or {}
-            out = d.get("outage") or {}
-            c5 = "N/A (local)" if not out else f"HTTP {out.get('status_code')} ({out.get('engine')}, fb={out.get('fallback_reason')}, items={out.get('returned_products')})"
-            lines.append(
-                f"| **{MODE_LABELS.get(mode, mode)}** | {cor.get('all_http_200', '-')} | "
-                f"{cor.get('variation_stock_strict_pass', '-')} | {cor.get('variation_stock_parent_only_match', '-')} | {c5} |"
-            )
+            samples = (d["indexing"] or {}).get("changed_100_samples", [])
+            if samples:
+                saves = ", ".join(str(s["save_seconds"]) for s in samples)
+                syncs = ", ".join(str(s["reindex_seconds"]) for s in samples if s["reindex_seconds"] is not None)
+                lines.append(f"| {mode} | {saves} | {syncs or '-'} |")
         lines.append("")
+        lines.extend([
+            "### Correctness before timing", "",
+            "Membership checks the rendered page, plus every page for S5. Order is unscored for search relevance. "
+            "C2 requires the three disjunctive brand counts. A dash means unverified or inapplicable.", "",
+            "| Mode | Scenario | HTTP | Total / strict | Relation | Total | Membership | Order | Brand counts | S5 traps (page 1 / all) | Comparison |",
+            "| --- | --- | ---: | ---: | --- | --- | --- | --- | --- | --- | --- |",
+        ])
+        for mode, d in mode_data.items():
+            cor = d["correctness"] or {}
+            for row in cor.get("checks", []):
+                sid = row["scenario_id"]
+                traps = "-"
+                if "traps_in_page1_count" in row:
+                    traps = f"{row['traps_in_page1_count']} / {row['traps_in_full_set_count']}"
+                lines.append(
+                    f"| {mode} | {sid} | {row['status_code']} | {row['observed_total']} / "
+                    f"{row['expected_total_strict_variation']} | {row.get('count_relation', '-')} | "
+                    f"{verdict(row.get('total_pass'))} | {verdict(row.get('membership_pass'))} | "
+                    f"{verdict(row.get('ordering_pass'))} | {verdict(row.get('disjunctive_counts_pass'))} | "
+                    f"{traps} | {verdict(row.get('comparison_pass'))} |"
+                )
+        ep = (mode_data.get("elasticpress") or {}).get("correctness") or {}
+        if ep:
+            lines.extend(["", f"ElasticPress widgets · {verdict(ep.get('widgets_pass'))}. "
+                          f"Match controls · {verdict(ep.get('controls_pass'))}."])
+        lines.extend([
+            "", "### C5 Elasticsearch outages with Footwear selected", "",
+            "First response per outage. The JSON includes two follow-up requests under the same fault.", "",
+            "| Mode | Condition | HTTP | ms | Engine | Fallback reason | Total / expected | Cards | All IDs in Footwear |",
+            "| --- | --- | ---: | ---: | --- | --- | ---: | ---: | --- |",
+        ])
+        for mode, d in mode_data.items():
+            if mode not in ("xfacets-managed", "elasticpress"):
+                continue
+            for key in ("C5a_es_stopped", "C5b_es_paused"):
+                out = (d["outage"] or {}).get(key, {})
+                lines.append(
+                    f"| {mode} | {key} | {out.get('status_code', '-')} | {out.get('elapsed_ms', '-')} | "
+                    f"{out.get('engine', '-')} | {out.get('fallback_reason', '-')} | "
+                    f"{out.get('total_count', '-')} / {out.get('expected_total', '-')} | "
+                    f"{out.get('returned_products', '-')} | {verdict(out.get('all_ids_in_footwear'))} |"
+                )
 
-        # Warm p50 / p95 table
-        lines.append("### Warm Interactive Latency (p50 / p95 ms)")
-        lines.append("")
+        lines.extend(["", "### First requests in sequence (ms)", "",
+                      "| Mode | Reset method | S1 | S2 | S3 | S4 | S5 | S6 |",
+                      "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |"])
+        for mode, d in mode_data.items():
+            http = d["http"] or {}
+            cold = http.get("cold", {})
+            cells = [f"{r['elapsed_ms']} (HTTP {r['status_code']}, {r['fallback_reason']})" for r in cold.values()]
+            lines.append(f"| {mode} | {http.get('cold_phase_method', '-')} | " + " | ".join(cells or ["-"] * 6) + " |")
+
+        lines.extend(["", "### Warm interactive latency (p50 / p95 / p99, errors and fallbacks)", "",
+                      "Diagnostic timings are excluded from comparison charts.", ""])
         header = "| Scenario | " + " | ".join(MODE_LABELS.get(m, m) for m in mode_data) + " |"
         sep = "| --- | " + " | ".join("---:" for _ in mode_data) + " |"
         lines.extend([header, sep])
@@ -239,28 +281,28 @@ def main() -> None:
             lines.append(f"| `{sid}` | " + " | ".join(cells) + " |")
         lines.append("")
 
-        # Concurrency & Browser summary
-        lines.append("### Concurrency (S3+S4 Mix p95 / RPS) & Browser Interaction")
-        lines.append("")
-        lines.append("| Mode | c=1 p95 (RPS) | c=5 p95 (RPS) | c=10 p95 (RPS) | Browser Load p50 | Browser Click p50 / p95 |")
-        lines.append("| --- | ---: | ---: | ---: | ---: | ---: |")
+        lines.extend([
+            "### Concurrency on the S2 + S4 mix", "",
+            "| Mode | c | n | p50 / p95 / p99 (ms) | Wall (s) | Valid RPS | Decoded bytes | Errors | Fallbacks | Comparison |",
+            "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |",
+        ])
         for mode, d in mode_data.items():
-            conc = (d.get("http") or {}).get("concurrency_s3_s4_mix") or {}
-            br = (d.get("browser") or {}).get("summary") or {}
-            def c_fmt(key: str) -> str:
-                s = conc.get(key)
-                if not s:
-                    return "-"
-                if int(s.get("samples") or 0) > 0 and int(s.get("ok_samples") or 0) == 0:
-                    return format_error_label(s)
-                base = f"{s['p95_ms']}ms ({s['throughput_rps']})"
-                if int(s.get("error_count") or 0) > 0:
-                    err_pct = round(float(s.get("error_rate") or 0.0) * 100.0)
-                    return f"{base} [{err_pct}% err]"
-                return base
-            br_load = f"{br.get('initial_load_p50_ms', '-')}ms" if br else "-"
-            br_clk = f"{br.get('interaction_p50_ms', '-')} / {br.get('interaction_p95_ms', '-')}ms" if br else "-"
-            lines.append(f"| **{MODE_LABELS.get(mode, mode)}** | {c_fmt('c1')} | {c_fmt('c5')} | {c_fmt('c10')} | {br_load} | {br_clk} |")
+            for level, st in (d["http"] or {}).get("concurrency_s2_s4_mix", {}).items():
+                lines.append(
+                    f"| {mode} | {level[1:]} | {st['samples']} | {st['p50_ms']} / {st['p95_ms']} / {st['p99_ms']} | "
+                    f"{st['wall_seconds']} | {st['throughput_rps']} | {format_bytes(st['response_bytes'])} | "
+                    f"{st['error_count']} | {st['fallback_count']} | {verdict(st.get('comparison_pass'))} |"
+                )
+
+        lines.extend(["", "### Chrome Footwear interactions (p50 / p95 ms)", "",
+                      "| Mode | Chrome | Load | Apply | Reset | Overall |",
+                      "| --- | --- | ---: | ---: | ---: | ---: |"])
+        for mode, d in mode_data.items():
+            browser = d["browser"] or {}
+            br = browser.get("summary", {})
+            cells = [f"{br.get(k + '_p50_ms', '-')} / {br.get(k + '_p95_ms', '-')}"
+                     for k in ("initial_load", "apply", "reset", "interaction")]
+            lines.append(f"| {mode} | {browser.get('chrome_version', '-')} | " + " | ".join(cells) + " |")
         lines.append("")
 
         fig_path = fig_dir / f"latency-p95-{profile}.html"

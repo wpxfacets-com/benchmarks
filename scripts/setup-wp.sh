@@ -70,7 +70,7 @@ docker cp "$ROOT_DIR/docker/mu-plugins/xft77-bench-bridge.php" xft77-bench-wordp
 echo "==> 4. Installing neutral theme (Storefront) & WooCommerce + ElasticPress"
 wp_exec theme install storefront --activate --force || wp_exec theme activate storefront
 wp_exec plugin install woocommerce --activate || wp_exec plugin activate woocommerce
-wp_exec plugin install elasticpress || true
+wp_exec plugin install elasticpress --version=5.3.7 --force || wp_exec plugin install elasticpress
 
 echo "==> 5. Staging XFacets plugin from $XFACETS_SRC (excluding .git)"
 if [[ -d "$XFACETS_SRC" ]]; then
@@ -86,7 +86,7 @@ if [[ -n "$FACETWP_SRC" && -d "$FACETWP_SRC" ]]; then
     | docker exec -i xft77-bench-wordpress tar -C /var/www/html/wp-content/plugins/facetwp -xf -
 fi
 
-docker exec xft77-bench-wordpress chown -R www-data:www-data /var/www/html/wp-content
+docker exec xft77-bench-wordpress sh -c "find /var/www/html/wp-content/plugins -exec touch {} + && chown -R www-data:www-data /var/www/html/wp-content"
 
 echo "==> 7. Configuring clean WooCommerce shop page & permalinks"
 wp_exec rewrite structure '/%postname%/' --hard

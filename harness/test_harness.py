@@ -74,6 +74,28 @@ class HarnessTests(unittest.TestCase):
         self.assertFalse(row_small["total_pass"] or row_small["comparison_pass"])
         self.assertEqual(row_small["total_bound_status"], "mismatch")
 
+    def test_price_tie_ordering_equivalence(self):
+        expected = {
+            "strict_ids": [1, 2, 3, 4],
+            "page_ids_strict": [1, 2, 3],
+            "total_parent_level": 4,
+            "total_strict_variation": 4,
+            "anchor_disjunctive_brands": {"a": 1},
+            "price_by_id": {"1": 10.0, "2": 20.0, "3": 20.0, "4": 20.0},
+            "expected_page_prices": [10.0, 20.0, 20.0],
+        }
+        # Tied-price swap (4 instead of 3 at price 20.0) passes price order.
+        out_tie = adapters.QueryOutcome(200, 1, 100, total_count=4, count_relation="eq",
+                                        parent_ids=[1, 2, 4], brand_counts={"a": 1}, engine="managed")
+        row_tie = correctness.check_scenario(lambda sc: out_tie, SCENARIOS["S6_sort_paginate"], expected, set(), "xfacets-managed")
+        self.assertTrue(row_tie["ordering_pass"] and row_tie["comparison_pass"])
+
+        # Out-of-order prices (20.0 before 10.0) fails price order.
+        out_bad = adapters.QueryOutcome(200, 1, 100, total_count=4, count_relation="eq",
+                                        parent_ids=[2, 1, 3], brand_counts={"a": 1}, engine="managed")
+        row_bad = correctness.check_scenario(lambda sc: out_bad, SCENARIOS["S6_sort_paginate"], expected, set(), "xfacets-managed")
+        self.assertFalse(row_bad["ordering_pass"] or row_bad["comparison_pass"])
+
     def test_invalid_load_samples_and_failed_comparison(self):
         sample = dict(status_code=200, elapsed_ms=12, response_bytes=150, fallback_reason="none")
         stats = bench_http.summarize_samples([sample, dict(sample, valid_grid=False, elapsed_ms=1)])

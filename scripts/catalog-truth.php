@@ -31,6 +31,20 @@ foreach ( $scenarios_cfg['scenarios'] as $scenario ) {
 	}
 	// The generator creates parents in strictly increasing date and ID order.
 	$ground_truth['scenarios'][ $id ]['strict_ids'] = array_reverse( $ids );
+	if ( 'price' === ( $scenario['orderby'] ?? '' ) ) {
+		$id_set      = array_flip( $ids );
+		$price_by_id = array();
+		foreach ( $products_summary as $product ) {
+			if ( isset( $id_set[ $product['id'] ] ) ) {
+				$price_by_id[ (string) $product['id'] ] = round( (float) $product['min_price'], 2 );
+			}
+		}
+		$ground_truth['scenarios'][ $id ]['price_by_id']          = $price_by_id;
+		$ground_truth['scenarios'][ $id ]['expected_page_prices'] = array_map(
+			static fn( $pid ) => $price_by_id[ (string) $pid ] ?? null,
+			$expected['page_ids_strict']
+		);
+	}
 }
 if ( false === file_put_contents( $gt_out_path, wp_json_encode( $ground_truth, JSON_PRETTY_PRINT ) . "\n" ) ) {
 	WP_CLI::error( "Cannot save complete ground truth to {$gt_out_path}" );

@@ -137,8 +137,14 @@ def check_scenario(fetch, scenario, expected, traps, mode):
     ids = out.parent_ids
     page = expected["page_ids_strict"]
     valid_grid = bool(ids) and len(ids) == len(set(ids)) == len(page) and set(ids) <= set(expected["strict_ids"])
-    # The generator has no relevance oracle. Date order is not a relevance assertion.
-    ordering = None if scenario["orderby"] == "relevance" else ids == page
+    # The generator has no relevance oracle. Date order is exact; price order compares exact prices (allowing ties).
+    if scenario["orderby"] == "relevance":
+        ordering = None
+    elif scenario["orderby"] == "price" and "price_by_id" in expected and "expected_page_prices" in expected:
+        observed_prices = [expected["price_by_id"].get(str(pid)) for pid in ids]
+        ordering = valid_grid and observed_prices == expected["expected_page_prices"]
+    else:
+        ordering = ids == page
     anchors = {}
     for slug, count in expected["anchor_disjunctive_brands"].items():
         value = out.brand_counts.get(slug)
